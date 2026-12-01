@@ -249,13 +249,6 @@ class RCCLTestsCE(XCCLTestsBaseCE):
             self.current_partition.select_devices('gpu')[0], self.env_vars)
         self.env_vars['HSA_ENABLE_IPC_MODE_LEGACY'] = 1
 
-        # On MI200, sendrecv intermittently hangs during communicator init
-        # (all ranks report "Connected all rings", none "Init COMPLETE"),
-        # with or without --cpus-per-task. Slurm binds most ranks to cores
-        # on a NUMA node remote to their GPU; pinning the RCCL threads to
-        # the GPU-local cores instead avoids the hang.
-        self.env_vars['NCCL_IGNORE_CPU_AFFINITY'] = 1
-
 
 def _set_rccl_uenv_env_vars(env_vars):
     env_vars.update(
