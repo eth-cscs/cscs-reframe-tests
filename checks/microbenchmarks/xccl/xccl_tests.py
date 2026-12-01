@@ -136,14 +136,6 @@ class XCCLTestsBaseCE(XCCLTestsBase, ContainerEngineMixin, SlurmMpiPmixMixin):
         }
     }
 
-    @run_after('setup')
-    def unset_num_cpus_per_task(self):
-        # Keep the default binding: with --cpus-per-task=16 on MI200, Slurm
-        # binds most ranks to cores on a NUMA node remote to their GPU and
-        # RCCL sendrecv intermittently hangs during communicator init
-        # ("Connected all rings", never "Init COMPLETE")
-        self.num_cpus_per_task = None
-
 
 class XCCLTestsBaseUENV(XCCLTestsBase, UenvSlurmMpiOptionsMixin):
     tags.add('bencher')
@@ -256,6 +248,13 @@ class RCCLTestsCE(XCCLTestsBaseCE):
         _set_rccl_min_nchannels(
             self.current_partition.select_devices('gpu')[0], self.env_vars)
         self.env_vars['HSA_ENABLE_IPC_MODE_LEGACY'] = 1
+
+        # On MI200, sendrecv intermittently hangs during communicator init
+        # (all ranks report "Connected all rings", none "Init COMPLETE"),
+        # with or without --cpus-per-task. Slurm binds most ranks to cores
+        # on a NUMA node remote to their GPU; pinning the RCCL threads to
+        # the GPU-local cores instead avoids the hang.
+        self.env_vars['NCCL_IGNORE_CPU_AFFINITY'] = 1
 
 
 def _set_rccl_uenv_env_vars(env_vars):
