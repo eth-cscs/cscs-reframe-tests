@@ -267,6 +267,19 @@ class RCCLTestsUENV(XCCLTestsBaseUENV):
     descr = 'Point-to-Point and All-Reduce RCCL tests with uenv'
     valid_systems = ['+amdgpu']
     valid_prog_environs = ['+uenv +rccl-tests']
+    sourcesdir = 'src'
+
+    @run_after('setup')
+    def set_gpu_wrapper(self):
+        # Select the GPU local to the cores Slurm assigned to each rank:
+        # Slurm assigns cores in rank order, which on MI200 does not
+        # match the GPU numbering
+        wrapper = f'{uarch(self.current_partition)}-wrapper.sh'
+        if (pathlib.Path(self.prefix) / 'src' / wrapper).exists():
+            self.executable = f'./{wrapper} {self.executable}'
+            # The wrapper exposes a single GPU per rank: use it instead of
+            # the default local rank based device selection of rccl-tests
+            self.env_vars['NCCL_TESTS_DEVICE'] = 0
 
     @run_after('setup')
     def set_env_vars(self):
