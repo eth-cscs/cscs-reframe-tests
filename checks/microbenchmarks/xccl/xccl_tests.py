@@ -136,6 +136,14 @@ class XCCLTestsBaseCE(XCCLTestsBase, ContainerEngineMixin, SlurmMpiPmixMixin):
         }
     }
 
+    @run_after('setup')
+    def unset_num_cpus_per_task(self):
+        # Keep the default binding: with --cpus-per-task=16 on MI200, Slurm
+        # binds most ranks to cores on a NUMA node remote to their GPU and
+        # RCCL sendrecv intermittently hangs during communicator init
+        # ("Connected all rings", never "Init COMPLETE")
+        self.num_cpus_per_task = None
+
 
 class XCCLTestsBaseUENV(XCCLTestsBase, UenvSlurmMpiOptionsMixin):
     tags.add('bencher')
