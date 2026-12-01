@@ -270,7 +270,13 @@ class RCCLTestsUENV(XCCLTestsBaseUENV):
 
     @run_after('setup')
     def set_env_vars(self):
-        _set_rccl_min_nchannels(
-            self.current_partition.select_devices('gpu')[0], self.env_vars)
+        gpu_devices = self.current_partition.select_devices('gpu')[0]
+        _set_rccl_min_nchannels(gpu_devices, self.env_vars)
         _set_xccl_uenv_env_vars(self.env_vars)
         _set_rccl_uenv_env_vars(self.env_vars)
+
+        # The RCCL 2.30 (ROCm 7.14) tuner picks Ring over Tree for the
+        # 2-node all_reduce on MI300A, which caps it at ~85 GB/s; Tree
+        # reaches ~135 GB/s, as RCCL 2.27 (ROCm 7.2) selects by default
+        if self.test_name == 'all_reduce' and gpu_devices.arch == 'gfx942':
+            self.env_vars['NCCL_ALGO'] = 'Tree'
