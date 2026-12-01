@@ -138,9 +138,9 @@ class NVSHMEMAlltoallLatencyUENV(NVSHMEMPerftestBase):
 class NVSHMEMRingUENV(rfm.RegressionTest, UenvSlurmMpiOptionsMixin):
     '''Build and run the dev-guide-ring example shipped with NVSHMEM.
 
-    The example is the one from
-    https://github.com/NVIDIA/nvshmem/blob/devel/examples/dev-guide-ring.cu,
-    which the nvshmem package installs under share/src/examples.  Every PE
+    The source in src/ is a copy of
+    https://github.com/NVIDIA/nvshmem/blob/devel/examples/dev-guide-ring.cu
+    (Apache-2.0).  Every PE
     sends its PE number to its right neighbour, so each PE must receive the
     number of its left neighbour.  The PEs select their GPU with
     cudaSetDevice(mype_node) after nvshmem_init(), as recommended by the
@@ -162,7 +162,6 @@ class NVSHMEMRingUENV(rfm.RegressionTest, UenvSlurmMpiOptionsMixin):
     valid_systems = ['+nvgpu +uenv']
     valid_prog_environs = ['+uenv +nvshmem']
     maintainers = ['SSA']
-    sourcesdir = None
     build_system = 'SingleSource'
     build_locally = False
     sourcepath = 'dev-guide-ring.cu'
@@ -176,10 +175,6 @@ class NVSHMEMRingUENV(rfm.RegressionTest, UenvSlurmMpiOptionsMixin):
     def set_build(self):
         gpu = self.current_partition.select_devices('gpu')[0]
         view = '/user-environment/env/default'
-        self.prebuild_cmds = [
-            'cp /user-environment/linux-*/nvshmem-*/share/src/examples/'
-            'dev-guide-ring.cu .'
-        ]
         self.build_system.cxxflags = [
             '-rdc=true', f'-arch={gpu.arch}', '-ccbin mpicxx',
             f'-I{view}/include'
