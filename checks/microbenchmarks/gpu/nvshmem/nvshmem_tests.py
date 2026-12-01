@@ -134,42 +134,18 @@ class NVSHMEMAlltoallLatencyUENV(NVSHMEMPerftestBase):
         return sn.extractall(self._row, self.stdout, 'busbw', float)[-1]
 
 
-@rfm.simple_test
-class NVSHMEMRingUENV(rfm.RegressionTest, UenvSlurmMpiOptionsMixin):
-    '''Build and run the dev-guide-ring example shipped with NVSHMEM.
+class NVSHMEMBuildBase(rfm.RegressionTest, UenvSlurmMpiOptionsMixin):
+    '''Build a single NVSHMEM source from src/ and run it on all GPUs of
+    num_nodes nodes, one PE per GPU.'''
 
-    The source in src/ is a copy of
-    https://github.com/NVIDIA/nvshmem/blob/devel/examples/dev-guide-ring.cu
-    (Apache-2.0).  Every PE
-    sends its PE number to its right neighbour, so each PE must receive the
-    number of its left neighbour.  The PEs select their GPU with
-    cudaSetDevice(mype_node) after nvshmem_init(), as recommended by the
-    NVSHMEM documentation, and the ring spans all GPUs of all nodes, so both
-    NVLink and the network are exercised.
-
-    Two bootstraps are tested:
-
-    - mpi: the default of the uenv (NVSHMEM_BOOTSTRAP=mpi).  With
-      MPICH_GPU_SUPPORT_ENABLED=1, MPI_Init creates a CUDA context on GPU 0
-      before the application selects its GPU, so all PEs of a node end up on
-      GPU 0 and internode puts fail with an illegal memory access.  GPU
-      support in Cray MPICH is therefore disabled for this case.
-    - pmi2: NVSHMEM_BOOTSTRAP=pmi with NVSHMEM_BOOTSTRAP_PMI=PMI-2 and
-      srun --mpi=pmi2 (the plain PMI bootstrap does not work with libfabric).
-    '''
-
-    descr = 'Build and run the NVSHMEM dev-guide-ring example'
     valid_systems = ['+nvgpu +uenv']
     valid_prog_environs = ['+uenv +nvshmem']
     maintainers = ['SSA']
     build_system = 'SingleSource'
     build_locally = False
-    sourcepath = 'dev-guide-ring.cu'
-    executable = './dev-guide-ring'
     tags = {'production', 'uenv'}
     time_limit = '10m'
     num_nodes = variable(int, value=2)
-    bootstrap = parameter(['mpi', 'pmi2'])
 
     @run_before('compile')
     def set_build(self):
@@ -185,17 +161,60 @@ class NVSHMEMRingUENV(rfm.RegressionTest, UenvSlurmMpiOptionsMixin):
 
     @run_after('setup')
     def set_num_tasks(self):
-        # One PE per GPU; no GPU binding, since the example selects the GPU
-        # itself and needs to see all GPUs of the node
         num_gpus = self.current_partition.select_devices('gpu')[0].num_devices
         self.num_tasks_per_node = num_gpus
         self.num_tasks = self.num_nodes * num_gpus
+
+    def assert_received(self, patt):
+        '''Every PE must report exactly once that it received the number of
+        its left neighbour; patt captures (pe, value).'''
+        pes = sn.extractall(patt, self.stdout, 1, int)
+        vals = sn.extractall(patt, self.stdout, 2, int)
+        npes = self.num_tasks
+        return sn.all([
+            sn.assert_eq(sn.sorted(pes), list(range(npes))),
+            sn.all(sn.map(
+                lambda pv: sn.assert_eq(pv[1], (pv[0] - 1 + npes) % npes),
+                sn.zip(pes, vals))),
+        ])
+
+
+@rfm.simple_test
+class NVSHMEMRingUENV(NVSHMEMBuildBase):
+    '''Build and run the dev-guide-ring example of NVSHMEM.
+
+    The source in src/ is a copy of
+    https://github.com/NVIDIA/nvshmem/blob/devel/examples/dev-guide-ring.cu
+    (Apache-2.0).  Every PE sends its PE number to its right neighbour, so
+    each PE must receive the number of its left neighbour.  The ring spans
+    all GPUs of all nodes, so both NVLink and the network are exercised.
+
+    The example selects its GPU with cudaSetDevice(mype_node) after
+    nvshmem_init() (without checking the return code).  Two bootstraps are
+    tested:
+
+    - mpi: the uenv default (NVSHMEM_BOOTSTRAP=mpi, srun --mpi=cray_shasta,
+      MPICH_GPU_SUPPORT_ENABLED=1).  MPI_Init, called by nvshmem_init(),
+      creates a CUDA context on GPU 0 before the example selects its GPU;
+      without GPU binding all PEs of a node would end up on GPU 0 and the
+      internode puts fail with an illegal memory access.  Each task is
+      therefore bound to one GPU with --gpus-per-task=1.
+    - pmi2: NVSHMEM_BOOTSTRAP=pmi with NVSHMEM_BOOTSTRAP_PMI=PMI-2 and
+      srun --mpi=pmi2, no GPU binding (the plain PMI bootstrap does not work
+      with libfabric).  This only works for codes without MPI: Cray MPICH
+      fails in MPI_Init under --mpi=pmi2.
+    '''
+
+    descr = 'Build and run the NVSHMEM dev-guide-ring example'
+    sourcepath = 'dev-guide-ring.cu'
+    executable = './dev-guide-ring'
+    bootstrap = parameter(['mpi', 'pmi2'])
 
     @run_after('setup')
     def set_bootstrap(self):
         if self.bootstrap == 'mpi':
             self.env_vars['NVSHMEM_BOOTSTRAP'] = 'mpi'
-            self.env_vars['MPICH_GPU_SUPPORT_ENABLED'] = '0'
+            self.job.launcher.options += ['--gpus-per-task=1']
         else:
             self.env_vars['NVSHMEM_BOOTSTRAP'] = 'pmi'
             self.env_vars['NVSHMEM_BOOTSTRAP_PMI'] = 'PMI-2'
@@ -207,14 +226,45 @@ class NVSHMEMRingUENV(rfm.RegressionTest, UenvSlurmMpiOptionsMixin):
 
     @sanity_function
     def assert_sanity(self):
-        pes = sn.extractall(r'^(\d+): received message (\d+)', self.stdout,
-                            1, int)
-        msgs = sn.extractall(r'^(\d+): received message (\d+)', self.stdout,
-                             2, int)
-        npes = self.num_tasks
+        return self.assert_received(r'^(\d+): received message (\d+)')
+
+
+@rfm.simple_test
+class NVSHMEMMPIInitUENV(NVSHMEMBuildBase):
+    '''NVSHMEM and GPU-aware MPI in the same application.
+
+    src/mpi-nvshmem-init.cu is based on
+    https://github.com/NVIDIA/nvshmem/blob/devel/examples/mpi-based-init.cu:
+    MPI is initialised first, the GPU is selected with the node-local MPI
+    rank, and NVSHMEM is initialised on MPI_COMM_WORLD.  Every PE sends its
+    PE number to its right neighbour with NVSHMEM, and an MPI_Allreduce is
+    run on device memory.
+
+    The test runs with the uenv defaults (NVSHMEM_BOOTSTRAP=mpi,
+    MPICH_GPU_SUPPORT_ENABLED=1, srun --mpi=cray_shasta) and without GPU
+    binding.  Selecting the GPU before NVSHMEM is initialised is what makes
+    this work with MPICH_GPU_SUPPORT_ENABLED=1: the upstream example selects
+    it afterwards and fails with an illegal memory access (or with an invalid
+    device ordinal with --gpus-per-task=1).
+    '''
+
+    descr = 'NVSHMEM with GPU-aware Cray MPICH in the same application'
+    sourcepath = 'mpi-nvshmem-init.cu'
+    executable = './mpi-nvshmem-init'
+    env_vars = {
+        'NVSHMEM_BOOTSTRAP': 'mpi',
+        'MPICH_GPU_SUPPORT_ENABLED': '1',
+    }
+
+    @sanity_function
+    def assert_sanity(self):
+        n = self.num_tasks
         return sn.all([
-            sn.assert_eq(sn.sorted(pes), list(range(npes))),
-            sn.all(sn.map(
-                lambda pm: sn.assert_eq(pm[1], (pm[0] - 1 + npes) % npes),
-                sn.zip(pes, msgs))),
+            self.assert_received(
+                r'^\[(\d+) of \d+\] nvshmem received (\d+)'),
+            sn.assert_eq(
+                sn.count(sn.findall(
+                    rf'^\[\d+ of {n}\] mpi allreduce {n * (n - 1) // 2} ',
+                    self.stdout)),
+                n),
         ])
