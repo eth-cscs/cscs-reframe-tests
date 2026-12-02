@@ -87,6 +87,12 @@ class XCCLTestsBase(rfm.RunOnlyRegressionTest):
             self.num_cpus_per_task = num_cpus // self.num_gpus_per_node
 
     @run_after('setup')
+    def set_switches(self):
+        # Keep both nodes in the same network group: the inter-node
+        # bandwidth drops when the nodes are in different groups
+        self.extra_resources.update({'switches': {'num_switches': 1}})
+
+    @run_after('setup')
     def set_nchannels_per_net_peer(self):
         # The following boosts performance for sendrecv in multiple nodes
         # See https://github.com/NVIDIA/nccl/issues/1272
