@@ -44,7 +44,9 @@ class XCCLTestsBase(rfm.RunOnlyRegressionTest):
                 'GB/s': (24.0, -0.05, 0.05, 'GB/s')
             },
             'mi200': {
-                'GB/s': (13.5, -0.18, 0.15, 'GB/s')
+                # No upper bound: RCCL 2.30 (ROCm 7.14) reaches ~20 GB/s,
+                # RCCL from ROCm 7.2 ~12 GB/s
+                'GB/s': (13.5, -0.18, None, 'GB/s')
             },
             'a100': {
                 'GB/s': (13.5, -0.15, 0.15, 'GB/s')
@@ -76,6 +78,19 @@ class XCCLTestsBase(rfm.RunOnlyRegressionTest):
         self.num_gpus_per_node = curr_part.select_devices('gpu')[0].num_devices
         self.num_tasks_per_node = self.num_gpus_per_node
         self.num_tasks = self.num_nodes * self.num_gpus_per_node
+
+        # Give each rank its share of the node: with a single core per rank
+        # the (R|N)CCL proxy threads compete with the rank and the bandwidth
+        # drops (e.g. from 101 to 45 GB/s for RCCL all_reduce on MI200)
+        num_cpus = curr_part.processor.num_cpus
+        if num_cpus:
+            self.num_cpus_per_task = num_cpus // self.num_gpus_per_node
+
+    @run_after('setup')
+    def set_switches(self):
+        # Keep both nodes in the same network group: the inter-node
+        # bandwidth drops when the nodes are in different groups
+        self.extra_resources.update({'switches': {'num_switches': 1}})
 
     @run_after('setup')
     def set_nchannels_per_net_peer(self):
@@ -258,10 +273,29 @@ class RCCLTestsUENV(XCCLTestsBaseUENV):
     descr = 'Point-to-Point and All-Reduce RCCL tests with uenv'
     valid_systems = ['+amdgpu']
     valid_prog_environs = ['+uenv +rccl-tests']
+    sourcesdir = 'src'
+
+    @run_after('setup')
+    def set_gpu_wrapper(self):
+        # Select the GPU local to the cores Slurm assigned to each rank:
+        # Slurm assigns cores in rank order, which on MI200 does not
+        # match the GPU numbering
+        wrapper = f'{uarch(self.current_partition)}-wrapper.sh'
+        if (pathlib.Path(self.prefix) / 'src' / wrapper).exists():
+            self.executable = f'./{wrapper} {self.executable}'
+            # The wrapper exposes a single GPU per rank: use it instead of
+            # the default local rank based device selection of rccl-tests
+            self.env_vars['NCCL_TESTS_DEVICE'] = 0
 
     @run_after('setup')
     def set_env_vars(self):
-        _set_rccl_min_nchannels(
-            self.current_partition.select_devices('gpu')[0], self.env_vars)
+        gpu_devices = self.current_partition.select_devices('gpu')[0]
+        _set_rccl_min_nchannels(gpu_devices, self.env_vars)
         _set_xccl_uenv_env_vars(self.env_vars)
         _set_rccl_uenv_env_vars(self.env_vars)
+
+        # The RCCL 2.30 (ROCm 7.14) tuner picks Ring over Tree for the
+        # 2-node all_reduce on MI300A, which caps it at ~85 GB/s; Tree
+        # reaches ~135 GB/s, as RCCL 2.27 (ROCm 7.2) selects by default
+        if self.test_name == 'all_reduce' and gpu_devices.arch == 'gfx942':
+            self.env_vars['NCCL_ALGO'] = 'Tree'
