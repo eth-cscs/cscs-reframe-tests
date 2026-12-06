@@ -21,21 +21,17 @@ from container_engine import ContainerEngineCPEMixin
 
 
 class fetch_osu_benchmarks(rfm.RunOnlyRegressionTest):
-    '''Fixture for fetching the OSU benchmarks.'''
+    '''Fetch the OSU benchmarks from http://mvapich.cse.ohio-state.edu'''
 
     #: The version of the benchmarks to fetch.
     #:
     #: :type: :class:`str`
-    #: :default: ``'7.2'``
-    version = variable(str, value='7.2')
-    # TODO: version = variable(str, value='7.5.2')
-
+    #: :default: ``'7.5.3'``
+    version = variable(str, value='7.5.3')
     local = True
-    # osu_url = 'http://mvapich.cse.ohio-state.edu/download/mvapich/'
     jfrog_url = 'https://jfrog.svc.cscs.ch/artifactory/cscs-reframe-tests/osu'
     osu_file_name = f'osu-micro-benchmarks-{version}.tar.gz'
     executable = f'curl -LJO {jfrog_url}/{osu_file_name}'
-    # executable = f'curl -LJO http://mvapich.cse.ohio-state.edu/download/mvapich/{osu_file_name}'  # noqa: E501
 
     @sanity_function
     def validate_download(self):
@@ -62,7 +58,6 @@ class build_osu_benchmarks(rfm.CompileOnlyRegressionTest,
     #: :scope: *session*
     osu_benchmarks = fixture(fetch_osu_benchmarks, scope='session')
 
-    # FIXME: version of clang compiler with the default cudatoolkit
     @run_after('setup')
     def skip_incompatible_envs_cuda(self):
         if self.build_type == 'cuda':
@@ -133,9 +128,8 @@ class build_osu_benchmarks(rfm.CompileOnlyRegressionTest,
         # Change to the sub directories to avoid building all the executables
         self.build_system.build_opts = ['-C', 'c/mpi/pt2pt/standard',
                                         'osu_bw', 'osu_latency']
-        self.build_system.max_concurrency = 8
         self.postbuild_cmds += [
-            f'make -j {self.build_system.max_concurrency} '
+            f'make -j 8 '
             f'-C c/mpi/collective/blocking osu_alltoall osu_allreduce'
         ]
 
@@ -218,19 +212,19 @@ class osu_benchmark(rfm.RunOnlyRegressionTest, ExtraLauncherOptionsMixin,
     def setup_per_benchmark(self):
         bench, bench_metric = self.benchmark_info
         if bench_metric == 'latency':
-            min_message_size = ''
             self.message_size = 8
             unit = 'us'
         elif bench_metric == 'bandwidth':
-            min_message_size = '1048576:'
             self.message_size = 4194304
             unit = 'MB/s'
         else:
             raise ValueError(f'unknown benchmark metric: {bench_metric}')
 
         self.executable = bench.split('.')[-1]
+        # Run only the message size that is checked. OSU 7.5 crashes when
+        # `-m` is given a single value, so pass it as `min:max`.
         self.executable_opts = [
-            '-m', f'{min_message_size}{self.message_size}',
+            '-m', f'{self.message_size}:{self.message_size}',
             '-x', f'{self.num_warmup_iters}',
             '-i', f'{self.num_iters}', '-c'
         ]
@@ -281,13 +275,10 @@ class osu_build_run(osu_benchmark):
     def set_environment(self):
         build_type = self.osu_binaries.build_type
         if build_type == 'cuda':
-            self.env_vars = {
-                # Enable GPU support for cray-mpich
-                'MPICH_GPU_SUPPORT_ENABLED': 1,
-
-                # Use only the first CUDA GPU
-                'CUDA_VISIBLE_DEVICES': 0,
-            }
+            self.env_vars.update(
+                {'MPICH_GPU_SUPPORT_ENABLED': 1},
+                {'CUDA_VISIBLE_DEVICES': 0}
+            )
             curr_part = self.current_partition
             gpu_arch = curr_part.select_devices('gpu')[0].arch
 
@@ -335,7 +326,7 @@ class osu_pt2pt_check(osu_build_run):
         'mpi.pt2pt.standard.osu_latency': {
             'cpu': {
                 '*': {
-                    'latency': (3.8, None, 0.30, 'us')
+                    'latency': (3.8, None, 0.15, 'us')
                 }
             },
             'cuda': {
@@ -367,7 +358,7 @@ class osu_collective_check(osu_build_run):
     ], fmt=lambda x: x[0], loggable=True)
 
     num_nodes = parameter([6])
-    osu_binaries = fixture(build_osu_benchmarks, scope='environment')
+    # osu_binaries = fixture(build_osu_benchmarks, scope='environment')
 
     # References are keyed by [benchmark][build_type][num_nodes], then by
     # system:partition (ScopedDict, '*' is the global fallback).  A single
