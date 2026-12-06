@@ -128,8 +128,9 @@ class build_osu_benchmarks(rfm.CompileOnlyRegressionTest,
         # Change to the sub directories to avoid building all the executables
         self.build_system.build_opts = ['-C', 'c/mpi/pt2pt/standard',
                                         'osu_bw', 'osu_latency']
+        self.build_system.max_concurrency = 10
         self.postbuild_cmds += [
-            f'make -j 8 '
+            f'make -j {self.build_system.max_concurrency} '
             f'-C c/mpi/collective/blocking osu_alltoall osu_allreduce'
         ]
 
@@ -275,9 +276,9 @@ class osu_build_run(osu_benchmark):
     def set_environment(self):
         build_type = self.osu_binaries.build_type
         if build_type == 'cuda':
-            self.env_vars.update(
-                {'MPICH_GPU_SUPPORT_ENABLED': 1},
-                {'CUDA_VISIBLE_DEVICES': 0}
+            self.env_vars.update({
+                'MPICH_GPU_SUPPORT_ENABLED': 1,
+                'CUDA_VISIBLE_DEVICES': 0
             )
             curr_part = self.current_partition
             gpu_arch = curr_part.select_devices('gpu')[0].arch
