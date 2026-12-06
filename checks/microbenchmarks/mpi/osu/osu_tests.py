@@ -16,21 +16,22 @@ sys.path.append(
 )
 
 from extra_launcher_options import ExtraLauncherOptionsMixin
+from uenv_slurm_mpi_options import UenvSlurmMpiOptionsMixin
 from container_engine import ContainerEngineCPEMixin
 
 
 class fetch_osu_benchmarks(rfm.RunOnlyRegressionTest):
-    '''Fixture for fetching the OSU benchmarks.'''
+    '''Fetch the OSU benchmarks from http://mvapich.cse.ohio-state.edu'''
 
     #: The version of the benchmarks to fetch.
     #:
     #: :type: :class:`str`
-    #: :default: ``'7.5.2'``
-    version = variable(str, value='7.5.2')
-
+    #: :default: ``'7.5.3'``
+    version = variable(str, value='7.5.3')
     local = True
+    jfrog_url = 'https://jfrog.svc.cscs.ch/artifactory/cscs-reframe-tests/osu'
     osu_file_name = f'osu-micro-benchmarks-{version}.tar.gz'
-    executable = f'curl -LJO http://mvapich.cse.ohio-state.edu/download/mvapich/{osu_file_name}'  # noqa: E501
+    executable = f'curl -LJO {jfrog_url}/{osu_file_name}'
 
     @sanity_function
     def validate_download(self):
@@ -57,7 +58,6 @@ class build_osu_benchmarks(rfm.CompileOnlyRegressionTest,
     #: :scope: *session*
     osu_benchmarks = fixture(fetch_osu_benchmarks, scope='session')
 
-    # FIXME: version of clang compiler with the default cudatoolkit
     @run_after('setup')
     def skip_incompatible_envs_cuda(self):
         if self.build_type == 'cuda':
@@ -125,10 +125,14 @@ class build_osu_benchmarks(rfm.CompileOnlyRegressionTest,
         if self.build_type != 'cpu':
             self.build_system.config_opts = [f'--enable-{self.build_type}']
 
-        # Change to the c/mpi directory to avoid building the
-        # non-mpi benchmarks
-        self.build_system.build_opts = ['-C', 'c/mpi']
-        self.build_system.max_concurrency = 8
+        # Change to the sub directories to avoid building all the executables
+        self.build_system.build_opts = ['-C', 'c/mpi/pt2pt/standard',
+                                        'osu_bw', 'osu_latency']
+        self.build_system.max_concurrency = 10
+        self.postbuild_cmds += [
+            f'make -j {self.build_system.max_concurrency} '
+            f'-C c/mpi/collective/blocking osu_alltoall osu_allreduce'
+        ]
 
     @sanity_function
     def validate_build(self):
@@ -137,7 +141,7 @@ class build_osu_benchmarks(rfm.CompileOnlyRegressionTest,
 
 
 class osu_benchmark(rfm.RunOnlyRegressionTest, ExtraLauncherOptionsMixin,
-                    ContainerEngineCPEMixin):
+                    UenvSlurmMpiOptionsMixin, ContainerEngineCPEMixin):
     '''OSU benchmark test base class.'''
 
     #: Number of warmup iterations.
@@ -220,10 +224,11 @@ class osu_benchmark(rfm.RunOnlyRegressionTest, ExtraLauncherOptionsMixin,
         self.executable = bench.split('.')[-1]
         # Run only the message size that is checked. OSU 7.5 crashes when
         # `-m` is given a single value, so pass it as `min:max`.
-        self.executable_opts = ['-m',
-                                f'{self.message_size}:{self.message_size}',
-                                '-x', f'{self.num_warmup_iters}',
-                                '-i', f'{self.num_iters}', '-c']
+        self.executable_opts = [
+            '-m', f'{self.message_size}:{self.message_size}',
+            '-x', f'{self.num_warmup_iters}',
+            '-i', f'{self.num_iters}', '-c'
+        ]
 
         if self.device_buffers != 'cpu':
             self.executable_opts += ['-d', self.device_buffers]
@@ -271,13 +276,10 @@ class osu_build_run(osu_benchmark):
     def set_environment(self):
         build_type = self.osu_binaries.build_type
         if build_type == 'cuda':
-            self.env_vars = {
-                # Enable GPU support for cray-mpich
+            self.env_vars.update({
                 'MPICH_GPU_SUPPORT_ENABLED': 1,
-
-                # Use only the first CUDA GPU
-                'CUDA_VISIBLE_DEVICES': 0,
-            }
+                'CUDA_VISIBLE_DEVICES': 0
+            })
             curr_part = self.current_partition
             gpu_arch = curr_part.select_devices('gpu')[0].arch
 
@@ -350,33 +352,63 @@ class osu_pt2pt_check(osu_build_run):
 
 @rfm.simple_test
 class osu_collective_check(osu_build_run):
+    maintainers = ['UE']
     benchmark_info = parameter([
         ('mpi.collective.blocking.osu_alltoall', 'latency'),
         ('mpi.collective.blocking.osu_allreduce', 'latency'),
     ], fmt=lambda x: x[0], loggable=True)
 
     num_nodes = parameter([6])
-    osu_binaries = fixture(build_osu_benchmarks, scope='environment')
+    # osu_binaries = fixture(build_osu_benchmarks, scope='environment')
 
+    # References are keyed by [benchmark][build_type][num_nodes], then by
+    # system:partition (ScopedDict, '*' is the global fallback).  A single
+    # '*'-scoped reference with a loose +20% upper bound (no lower bound)
+    # covers all systems for now; ideally maintenance and production
+    # systems would have separate references.
     allref = {
-        'mpi.collective.blocking.osu_allreduce': {
-            6: {
-                '*': {
-                    'latency': (8.45, None, 0.10, 'us')
+        'mpi.collective.blocking.osu_alltoall': {
+            'cpu': {
+                6: {
+                    '*': {
+                        'latency': (26.0, None, 0.20, 'us')
+                    },
+                },
+            },
+            'cuda': {
+                6: {
+                    '*': {
+                        'latency': (40.0, None, 0.20, 'us')
+                    },
                 },
             },
         },
-        'mpi.collective.blocking.osu_alltoall': {
-            6: {
-                '*': {
-                    'latency': (14.50, None, 0.10, 'us')
+        'mpi.collective.blocking.osu_allreduce': {
+            'cpu': {
+                6: {
+                    '*': {
+                        'latency': (15.5, None, 0.20, 'us')
+                    },
                 },
             },
-        }
+            'cuda': {
+                6: {
+                    '*': {
+                        'latency': (71.0, None, 0.20, 'us')
+                    },
+                },
+            },
+        },
     }
 
     @run_after('init')
     def setup_by_scale(self):
+        build_type = self.osu_binaries.build_type
+        if build_type == 'cuda':
+            self.device_buffers = 'cuda'
+            self.num_gpus_per_node = 1
+
         self.num_tasks = self.num_nodes
         with contextlib.suppress(KeyError):
-            self.reference = self.allref[self.num_nodes]
+            self.reference = \
+                self.allref[self.benchmark_info[0]][build_type][self.num_nodes]
