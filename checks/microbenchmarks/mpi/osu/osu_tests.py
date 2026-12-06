@@ -279,7 +279,7 @@ class osu_build_run(osu_benchmark):
             self.env_vars.update({
                 'MPICH_GPU_SUPPORT_ENABLED': 1,
                 'CUDA_VISIBLE_DEVICES': 0
-            )
+            })
             curr_part = self.current_partition
             gpu_arch = curr_part.select_devices('gpu')[0].arch
 
