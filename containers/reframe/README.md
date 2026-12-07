@@ -125,6 +125,13 @@ Then run the test as usual:
 
 ## lys container notes (host hook stack since 2026-10-02)
 
+> **2026-12-07: fixed server-side.** The hook stack now works as templated:
+> containers start cleanly on lys with **no** OCI annotations (verified with
+> single- and two-node starts from the documented EDF). The annotations and
+> host-libfabric mounts documented below are kept as a fallback and for
+> bisecting hook vs. mount problems; `LysHostStackMixin` applies them only
+> when `lys_hook_workaround = True`.
+
 The lys host hook stack (enroot `CSCS_2026_05_1`, installed 2026-10-02 in
 `/etc/enroot/hooks.d/`) is templated for CSCS Alps and breaks container
 starts for images without matching OCI annotations:
@@ -204,3 +211,42 @@ matching the daint N=2 baseline):
 
 Reported to the lys administrators on 2026-11; if the hooks are fixed
 upstream, the exports can be dropped and the standard annotations used.
+
+### Productized workaround: `LysHostStackMixin`
+
+Rather than hand-patching per check, `checks/mixins/lys_host_stack.py`
+provides `LysHostStackMixin`: on lys it applies the two hook-disabling
+annotations to every wired container check and, when
+`host_libfabric_mounts = True`, adds the full host-libfabric mount set
+from §"MPI containers" above.  It is a no-op on every other system.
+MPI check families (OMB CE, `OMB_MBW_MR_*`, NCCL CE, PyTorch CE) enable
+the mounts; single-node CE checks only need the annotations.
+
+### Running the suite via FirecREST (no SSH)
+
+ReFrame runs inside the reframe container on a compute node; checks
+submit their own jobs natively.  Practical requirements learned on lys:
+
+- The driver job itself must export the two `OCI_ANNOTATION_*` overrides
+  (the reframe container starts through the same hook stack).
+- Pass **absolute** `-C`/`-c` paths to reframe: the reframe EDF pins
+  `workdir = ${SCRATCH}/reframe`, so a shell-level `cd` has no effect
+  inside the container.
+- Transfer the repo as `git archive --format=tar.gz --prefix=crt/ HEAD`
+  (plain `git archive` writes an uncompressed tar regardless of the file
+  name).  FirecREST transfers are asynchronous for >1 MB files - poll
+  `firecrest stat <path>` until the remote size matches before submitting
+  a job that reads the file.
+- **Topology seeding (one-time)**: ReFrame's automatic topology detection
+  submits a native `uv run reframe` job, which fails on lys (compute
+  nodes have no `uv`).  Run
+  `reframe --detect-host-topology=<...>/topology/lys-normal/processor.json`
+  inside the reframe container once; checks that query devices or
+  processors (node-burn, ...) skip with `no topology information found`
+  until then.
+- For 2-node cross-switch tests, pin the driver to group18
+  (`#SBATCH --nodelist=nid[005508-005509]`) so group37's single usable
+  node stays free for the check.
+
+The complete lys playbook - FirecREST CLI quirks, node budget, validated
+results - lives in [`skills/reframe-lys/SKILL.md`](../../skills/reframe-lys/SKILL.md).
