@@ -48,8 +48,10 @@
 #       2-node jobs block-cancel each other).
 #   R3: Stage dirs persist for FAILED checks only; successful checks'
 #       stage dirs are cleaned at run end.
-#   R4: f7t uploads over an existing filename silently no-op — always
-#       upload under a NEW name + rename via a job (mv + chmod + md5).
+#   R4 (revised 2026-12-10 after an f7t probe): same-name uploads DO
+#       overwrite changed content; the bring-up-era no-op did not
+#       reproduce. Keep the new-name + rename dance (mv + chmod + md5)
+#       as the validated belt-and-braces pattern.
 #   R5 (2026-12-10): check jobs get AT MOST 2 nodes — 3 usable nodes
 #       minus 1 for this driver. 3-node checks are on-demand only and
 #       must NOT run under this driver: the full-node allocation holds

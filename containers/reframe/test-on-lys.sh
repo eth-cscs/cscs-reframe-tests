@@ -56,7 +56,8 @@ firecrest mkdir -p "${REMOTE_DIR}"
 echo "==> Uploading test scripts to ${REMOTE_DIR}"
 # Fill the EDF template (W1 SCRATCH fix) with this user's scratch path
 # and upload it under a NEW name; the submit script renames it into
-# place at job start (f7t uploads over an existing filename no-op).
+# place at job start (same-name uploads overwrite changed content —
+# probe 2026-12-10 — the dance stays as the validated pattern).
 USER_SCRATCH="${REMOTE_SCRATCH}/${REMOTE_USER}"
 sed "s|__USER_SCRATCH__|${USER_SCRATCH}|g" \
     "${SCRIPT_DIR}/reframe-fix.toml" > "${SCRIPT_DIR}/reframe-fix.new.toml"

@@ -21,8 +21,8 @@ set -euo pipefail
 
 mkdir -p "${SCRATCH}/reframe/.reframe"
 
-# Move the freshly uploaded EDF into place (f7t same-name upload
-# no-ops; W1 SCRATCH fix - see containers/reframe/README.md).
+# Move the freshly uploaded EDF into place (W1 SCRATCH fix - see
+# containers/reframe/README.md).
 mv -f "${SCRATCH}/reframe/reframe-fix.new.toml" \
     "${SCRATCH}/reframe/reframe-fix.toml" \
     || { echo "ERROR: EDF reframe-fix.new.toml missing - the upload did not land" >&2; exit 1; }

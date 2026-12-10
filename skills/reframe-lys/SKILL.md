@@ -71,6 +71,10 @@ another machine; there is no lys login.  CLI 3.7.x quirks:
   *submission*, not completion.  Before submitting a job that reads an
   uploaded file, poll `firecrest stat <path> | jq .size` until it equals
   the local size.
+- Same-name uploads: a 2026-12-10 probe showed changed content
+  **overwrites** (the bring-up-era no-op did not reproduce — possibly
+  fixed server-side since).  The new-name + rename dance stays as the
+  validated pattern.
 - There is no job-listing command — use `firecrest get-nodes`
   (`allocCpus` per node) as a busy-state proxy.
 - Batch jobs write `<working-dir>/slurm-<JOBID>.out`; fetch with
@@ -161,8 +165,8 @@ SCRATCH = "__USER_SCRATCH__"
 ```
 
 `test-on-lys.sh` fills `__USER_SCRATCH__` per user (sed), uploads the
-result under a NEW name (`reframe-fix.new.toml` — f7t same-name uploads
-no-op), polls `firecrest stat` until the transfer lands (§2), and the
+result under a NEW name (`reframe-fix.new.toml`), polls `firecrest
+stat` until the transfer lands (§2), and the
 job's first act is `mv reframe-fix.new.toml reframe-fix.toml` — which
 also keeps the next upload fresh.
 
