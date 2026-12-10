@@ -14,6 +14,7 @@ sys.path.append(str(pathlib.Path(__file__).parent.parent.parent.parent / 'config
 
 from uenv import uarch                                       # noqa: E402
 from container_engine import ContainerEngineMixin            # noqa: E402
+from lys_host_stack import LysHostStackMixin                 # noqa: E402
 from slurm_mpi_pmix import SlurmMpiPmixMixin                 # noqa: E402
 from uenv_slurm_mpi_options import UenvSlurmMpiOptionsMixin  # noqa: E402
 
@@ -135,7 +136,11 @@ class XCCLTestsBase(rfm.RunOnlyRegressionTest):
         }
 
 
-class XCCLTestsBaseCE(XCCLTestsBase, ContainerEngineMixin, SlurmMpiPmixMixin):
+class XCCLTestsBaseCE(XCCLTestsBase, ContainerEngineMixin,
+                      SlurmMpiPmixMixin, LysHostStackMixin):
+    # NCCL over Slingshot: on lys the host libfabric stack must be mounted
+    # into the container (see LysHostStackMixin).
+    host_libfabric_mounts = True
     container_env_table = {
         'annotations.com.hooks': {
             'aws_ofi_nccl.enabled': 'true'

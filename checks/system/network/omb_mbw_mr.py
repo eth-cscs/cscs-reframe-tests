@@ -47,6 +47,7 @@
 # would flag a hardware issue requiring investigation.
 
 import pathlib
+import socket
 import sys
 
 import reframe as rfm
@@ -57,13 +58,35 @@ sys.path.append(str(pathlib.Path(__file__).parent.parent.parent / 'mixins'))
 
 from container_engine import ContainerEngineMixin  # noqa: E402
 from slurm_mpi_pmi2 import SlurmMpiPmi2Mixin       # noqa: E402
+from lys_host_stack import LysHostStackMixin       # noqa: E402
 from switch_topology import (                      # noqa: E402
+    _partition_nodes_json,
     all_partition_nodes,
     get_l0_switches,
     get_partition_nodes,
     get_switch_group_names,
     get_switch_groups,
 )
+
+
+def _lys_schedulable_nodes(partition):
+    """Nodes on lys that a check job may request.
+
+    lys is a 5-node vcluster where node states flap for minutes after a
+    job ends (including FirecREST's own transfer jobs), and one node is
+    permanently held by the `lys-image-update` maintenance reservation.
+    The IDLE-only filter used on the large vclusters is too fragile at
+    this scale: it routinely drops a whole switch group and skips the
+    check.  Instead, exclude only nodes that are definitely unusable
+    (MAINTENANCE/RESERVED/DRAIN states) and the node the ReFrame driver
+    itself runs on; the check job then simply queues behind whatever
+    else is running.
+    """
+    own = socket.gethostname()
+    return {
+        node for node, states in _partition_nodes_json(partition)
+        if not ({'MAINTENANCE', 'RESERVED', 'DRAIN'} & states)
+    } - {own}
 
 
 def _extract_reservation(options):
@@ -91,7 +114,11 @@ def _extract_reservation(options):
 
 class OMB_MBW_MR_Base(rfm.RunOnlyRegressionTest,
                       ContainerEngineMixin,
-                      SlurmMpiPmi2Mixin):
+                      SlurmMpiPmi2Mixin,
+                      LysHostStackMixin):
+    # MPI over Slingshot: on lys the host libfabric stack must be mounted
+    # into the container (see LysHostStackMixin).
+    host_libfabric_mounts = True
     """Base class for OSU Multiple Bandwidth / Message Rate checks.
 
     Set the MPICH Container Engine image with the CXI hook for
@@ -364,7 +391,8 @@ class OMB_MBW_MR_FullTopology(OMB_MBW_MR_Base):
     '''
     descr = 'OSU mbw_mr full topology (available Level-0 switch groups)'
     valid_systems = ['daint:normal', 'starlex:normal',
-                     'clariden:normal', 'santis:normal', 'turnen:normal']
+                     'clariden:normal', 'santis:normal', 'turnen:normal',
+                     'lys:normal']
     tags = {'maintenance'}
     num_tasks_per_node = 4
     _record_num_switch_groups = True
@@ -407,7 +435,10 @@ class OMB_MBW_MR_FullTopology(OMB_MBW_MR_Base):
             name for name, nodes in groups.items() if set(nodes) & all_nodes
         ]
 
-        usable = get_partition_nodes(partition)
+        if self.current_system.name == 'lys':
+            usable = _lys_schedulable_nodes(partition)
+        else:
+            usable = get_partition_nodes(partition)
         available_groups = [
             name for name in partition_groups
             if set(groups[name]) & usable
@@ -442,7 +473,10 @@ class OMB_MBW_MR_FullTopology(OMB_MBW_MR_Base):
             self.job.options += [f'--reservation={reservation}']
 
         groups = get_switch_groups(level=0)
-        usable = get_partition_nodes(partition, reservation=reservation)
+        if self.current_system.name == 'lys':
+            usable = _lys_schedulable_nodes(partition)
+        else:
+            usable = get_partition_nodes(partition, reservation=reservation)
 
         nodes = []
         for group in self._used_switch_groups:

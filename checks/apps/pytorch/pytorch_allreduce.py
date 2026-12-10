@@ -13,6 +13,7 @@ import reframe.utility.sanity as sn
 sys.path.append(str(pathlib.Path(__file__).parent.parent.parent / 'mixins'))
 
 from container_engine import ContainerEngineMixin  # noqa: E402
+from lys_host_stack import LysHostStackMixin       # noqa: E402
 
 sys.path.append(
     str(pathlib.Path(__file__).parent.parent.parent.parent / 'utility')
@@ -21,10 +22,22 @@ from nvcr import nvidia_image_tags
 
 
 @rfm.simple_test
-class PyTorchNCCLAllReduce(rfm.RunOnlyRegressionTest, ContainerEngineMixin):
+class PyTorchNCCLAllReduce(rfm.RunOnlyRegressionTest, ContainerEngineMixin,
+                           LysHostStackMixin):
+    # NCCL over Slingshot: on lys the host libfabric stack must be mounted
+    # into the container (see LysHostStackMixin).
+    host_libfabric_mounts = True
     descr = 'All-reduce PyTorch benchmark with CE (NCCL version)'
     valid_systems = ['+nvgpu']
     valid_prog_environs = ['builtin']
+
+    @run_after('init')
+    def lys_node_budget(self):
+        # lys has 3 usable nodes; the default 8-node allreduce can never
+        # run there (see PyTorchDdpCeNvlarge for the same guard).
+        if (self.current_system.name == 'lys' and self.num_nodes > 3):
+            self.skip(f'{self.num_nodes}-node allreduce exceeds the lys '
+                      f'node budget (3 usable nodes)')
     num_nodes = variable(int, value=8)
     sourcesdir = None
     curated_images = ['nvcr.io#nvidia/pytorch:25.06-py3']

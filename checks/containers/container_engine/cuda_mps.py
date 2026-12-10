@@ -13,10 +13,12 @@ import reframe.utility.sanity as sn
 sys.path.append(str(pathlib.Path(__file__).parent.parent.parent / 'mixins'))
 
 from container_engine import ContainerEngineMixin  # noqa: E402
+from lys_host_stack import LysHostStackMixin       # noqa: E402
 
 
 @rfm.simple_test
-class CUDA_MPS_CE(rfm.RunOnlyRegressionTest, ContainerEngineMixin):
+class CUDA_MPS_CE(rfm.RunOnlyRegressionTest, ContainerEngineMixin,
+                  LysHostStackMixin):
     descr = 'Check for CUDA MPS with CE'
     valid_prog_environs = ['builtin']
     valid_systems = ['+ce +nvgpu']

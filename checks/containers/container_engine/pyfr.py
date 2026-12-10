@@ -86,6 +86,17 @@ class PyFR_CE(rfm.RunOnlyRegressionTest,
                 self.current_partition.fullname:
                     self.reference_per_test[self.test_name][self.uarch]
             }
+            # lys-specific: the cross-group penalty (check nodes span
+            # different switch groups) costs ~11% vs the same-group
+            # gh200 baseline — 20.0 s measured on the 5509+7670 pair,
+            # consistent with OMB -8%, NCCL sendrecv -6%. Override the
+            # gh200 reference with a lys-adjusted value.
+            if self.current_system.name == 'lys':
+                self.reference = {
+                    self.current_partition.fullname: {
+                        'elapsed': (20.0, -0.10, 0.10, 's')
+                    }
+                }
 
 
 @rfm.simple_test

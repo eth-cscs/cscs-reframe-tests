@@ -8,6 +8,7 @@ import reframe.utility.sanity as sn
 from pytorch_test_base import PyTorchTestBase
 sys.path.append(str(pathlib.Path(__file__).parent.parent.parent / 'mixins'))
 from container_engine import ContainerEngineMixin  # noqa: E402
+from lys_host_stack import LysHostStackMixin       # noqa: E402
 
 sys.path.append(
     str(pathlib.Path(__file__).parent.parent.parent.parent / 'utility')
@@ -33,11 +34,15 @@ class test_image_tag_retrieval(rfm.RunOnlyRegressionTest):
 
 
 @rfm.simple_test
-class PyTorchDdpCeNv(PyTorchTestBase, ContainerEngineMixin):
+class PyTorchDdpCeNv(PyTorchTestBase, ContainerEngineMixin,
+                     LysHostStackMixin):
     descr = ('Check the training throughput using the ContainerEngine and '
              'NVIDIA NGC')
     valid_systems = ['+ce +nvgpu']
     maintainers = ['ml-team']
+    # NCCL over Slingshot: on lys the host libfabric stack must be mounted
+    # into the container (see LysHostStackMixin).
+    host_libfabric_mounts = True
     aws_ofi_nccl = parameter([True])
     curated_images = ['nvcr.io#nvidia/pytorch:25.06-py3']
 
@@ -83,6 +88,14 @@ class PyTorchDdpCeNv(PyTorchTestBase, ContainerEngineMixin):
 @rfm.simple_test
 class PyTorchDdpCeNvlarge(PyTorchDdpCeNv):
     num_nodes = parameter([3, 8])
+
+    @run_after('init')
+    def lys_node_budget(self):
+        # lys has 5 nodes, 3 of them usable (one is permanently held by a
+        # maintenance reservation); the 8-node variant can never run there.
+        if (self.current_system.name == 'lys' and self.num_nodes > 3):
+            self.skip(f'{self.num_nodes}-node variant exceeds the lys '
+                      f'node budget (3 usable nodes)')
 
 
 # FIXME: libc comptibility issue on Clariden
