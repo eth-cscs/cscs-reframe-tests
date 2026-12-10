@@ -147,8 +147,8 @@ the per-step re-pull storm (the 2026-11-27 mechanism).
 the token-export mangling entirely:
 
 ```toml
-# reframe-fix.toml — the variant EDF (do NOT overwrite the original
-# reframe.toml; it is sysadmin evidence)
+# containers/reframe/reframe-fix.toml — the driver EDF TEMPLATE
+# (do NOT overwrite the original reframe.toml; it is sysadmin evidence)
 image = "${SCRATCH}/reframe/ce-images/reframe-release.sqsh"
 mounts = [
     "${SCRATCH}/reframe:${SCRATCH}/reframe",
@@ -157,16 +157,22 @@ mounts = [
 workdir = "${SCRATCH}/reframe"
 
 [env]
-SCRATCH = "${SCRATCH}"
+SCRATCH = "__USER_SCRATCH__"
 ```
+
+`test-on-lys.sh` fills `__USER_SCRATCH__` per user (sed), uploads the
+result under a NEW name (`reframe-fix.new.toml` — f7t same-name uploads
+no-op), polls `firecrest stat` until the transfer lands (§2), and the
+job's first act is `mv reframe-fix.new.toml reframe-fix.toml` — which
+also keeps the next upload fresh.
 
 This heals the whole inheritance chain (driver container → sbatch → check
 containers) because check jobs inherit SCRATCH from the driver. The
 imagestore path becomes valid, and cold pulls land in the proper shared
 store.
 
-**Location on lys:** `${SCRATCH}/reframe/reframe-fix.toml`
-(local copy: `~/.opencode/lys-artifacts/reframe-fix.toml`).
+**Location on lys:** `${SCRATCH}/reframe/reframe-fix.toml`, filled per
+run from the shipped template `containers/reframe/reframe-fix.toml`.
 
 ## 5.  SLURM_CPU_BIND propagation — the driver scrub
 
@@ -344,4 +350,4 @@ the host libfabric mounts carry the plugin path.
 |------|---------|
 | `config/systems/lys.py` | system config (single `normal` partition) |
 | `containers/reframe/README.md` | workflow docs incl. the "lys container notes" section |
-| `$SCRATCH/reframe/reframe.toml` (on lys) | the reframe driver container EDF |
+| `containers/reframe/reframe-fix.toml` | driver EDF template (W1); `test-on-lys.sh` fills + uploads it as `$SCRATCH/reframe/reframe-fix.toml` |

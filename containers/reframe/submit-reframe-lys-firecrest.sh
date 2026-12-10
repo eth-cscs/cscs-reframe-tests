@@ -17,12 +17,15 @@
 # cxi.enabled=false also disables the aws-ofi-nccl injection.
 # See README.md "lys container notes" for the full story.
 
+set -euo pipefail
+
 mkdir -p "${SCRATCH}/reframe/.reframe"
 
 # Move the freshly uploaded EDF into place (f7t same-name upload
 # no-ops; W1 SCRATCH fix - see containers/reframe/README.md).
 mv -f "${SCRATCH}/reframe/reframe-fix.new.toml" \
-    "${SCRATCH}/reframe/reframe-fix.toml"
+    "${SCRATCH}/reframe/reframe-fix.toml" \
+    || { echo "ERROR: EDF reframe-fix.new.toml missing - the upload did not land" >&2; exit 1; }
 
 srun --environment="${SCRATCH}/reframe/reframe-fix.toml" \
     reframe -C /opt/cscs-reframe-tests/config/cscs.py \
