@@ -67,6 +67,20 @@ Both scripts derive the remote user and scratch path from FirecREST, upload the
 necessary files, submit the batch job, wait for completion and download the
 Slurm output log.
 
+If `firecrest id` fails against the lys deployment (CLI 3.7.x reports
+`Operation failed: 'group'`, a CLI/server schema mismatch), export the remote
+user explicitly:
+
+```bash
+export FIRECREST_REMOTE_USER=<remote user>
+```
+
+lys also requires an explicit Slurm account for (transfer-based) uploads:
+
+```bash
+export FIRECREST_ACCOUNT=<default Slurm account, e.g. chuv>
+```
+
 ### Fallback: upload a pre-built image to lys
 
 If the native lys build does not work, build on clariden and upload:
@@ -108,3 +122,17 @@ Then run the test as usual:
   with group `workspace36` while `/etc/passwd` listed `workspace39`, causing
   `newuidmap` to reject rootless user namespaces. This has not been reproduced
   recently. If needed, wrap podman and enroot calls with `sg workspace39`.
+
+## lys container notes
+
+The lys host hook stack was **fixed server-side on 2026-12-07**: containers
+start cleanly on lys with no OCI annotations (verified single- and
+two-node).  The former workaround — the two annotation overrides and the
+host-libfabric mount set for MPI containers — remains available as a
+fallback in `checks/mixins/lys_host_stack.py` (`LysHostStackMixin`,
+applied only when `lys_hook_workaround = True`).
+
+The complete lys run-book — hook-stack details, MPI host-libfabric
+mounts, FirecREST-driven suite running, node budget, and validated
+results — lives in
+[`skills/reframe-lys/SKILL.md`](../../skills/reframe-lys/SKILL.md).
