@@ -251,9 +251,10 @@ Pitfalls:
   group18 (`#SBATCH --nodelist=nid[005508-005509]`) so group37's single
   usable node stays free; node states flap for minutes after any job ends
   (including FirecREST's own transfer jobs), so IDLE-only node filters are
-  unreliable at this scale — `OMB_MBW_MR_FullTopology` uses a
-  lys-specific schedulable-node selection (exclude
-  MAINTENANCE/RESERVED/DRAIN + the driver node) and lets Slurm queue.
+  unreliable at this scale — a lys-specific schedulable-node selection was
+  used for `OMB_MBW_MR_FullTopology` during bring-up but **was dropped on
+  2026-12-10** (the check now runs only on the large vclusters; lys fabric
+  coverage rests on the NCCL CE family).
 - **Image warming for multi-node CE checks**: reframe-submitted check jobs
   lack `$SCRATCH`, so pyxis skips the shared imagestore
   (`error creating $SCRATCH/.edf_imagestore: No such file or directory`)
@@ -286,8 +287,6 @@ Pitfalls:
 
 | Check | Result | Job |
 |-------|--------|-----|
-| `OMB_MBW_MR_FullTopology` (2 nodes cross-group, host libfabric mounts) | **23441 MB/s agg** / 5588 msg/s — matches daint N=2 baseline (23215 MB/s) | 150921 |
-| same check without libfabric mounts (TCP fallback) | 1838 MB/s agg — proves the mounts are what brings CXI | 150913 |
 | `RunJobCE`, `RunNVGPUJobCE` (NGC image), `CUDA_MPS_CE`, `SSH_CE` | all OK | 150947 |
 | `SlurmGPUGresTest` (smoke test) | OK | 150924 |
 | Host-level checks (native + reframe container) | 7/7 | 150881 |
@@ -313,7 +312,8 @@ Excluded by policy/verification:
   `MPIIntranodePinned`, `HDF5Test`, `MemoryOverconsumptionCheck*`,
   ParaView (`valid_systems=['+uenv']`)
 - **node budget** (> 3 usable nodes): `PyTorchDdpCeNvlarge %num_nodes=8`,
-  `OMB_MBW_MR_PerSwitch` (4 nodes per switch group — self-skips on lys).
+  the whole `omb_mbw_mr.py` family (`PerSwitch`, `FullTopology`) — it runs
+  only on the large vclusters; the lys exception was dropped 2026-12-10.
   `PyTorchNCCLAllReduce` is **validated at `%num_nodes=2`** (job 151502,
   140.75 GB/s) — the lys guard skips only `num_nodes > 3`.
 - **known-failing upstream on GH200** (PR #670):
