@@ -84,15 +84,6 @@ class PyTorchDdpCeNv(PyTorchTestBase, ContainerEngineMixin):
 class PyTorchDdpCeNvlarge(PyTorchDdpCeNv):
     num_nodes = parameter([3, 8])
 
-    @run_after('init')
-    def lys_node_budget(self):
-        # lys has 5 nodes, 3 of them usable (one is permanently held by a
-        # maintenance reservation); the 8-node variant can never run there.
-        # See skills/reframe-lys/SKILL.md for the authoritative node table.
-        if (self.current_system.name == 'lys' and self.num_nodes > 3):
-            self.skip(f'{self.num_nodes}-node variant exceeds the lys '
-                      f'node budget (3 usable nodes)')
-
 
 # FIXME: libc comptibility issue on Clariden
 # + srun -l --gpus-per-task=1 python cnn_distr.py
