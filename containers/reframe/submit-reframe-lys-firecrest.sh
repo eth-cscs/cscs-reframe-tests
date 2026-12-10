@@ -12,7 +12,7 @@
 # The lys host hook stack required the two annotation overrides below
 # during the 2026-11-27 -> 12-07 outage; it was fixed server-side on
 # 2026-12-07 and containers now start cleanly with NO annotations
-# (verified single- and two-node, job 151202). The overrides were
+# (verified single- and two-node after the fix). The overrides were
 # removed with the fix - do NOT reintroduce them by default: setting
 # cxi.enabled=false also disables the aws-ofi-nccl injection.
 # See README.md "lys container notes" for the full story.

@@ -37,8 +37,9 @@ systems, see [`skills/reframe-alps/SKILL.md`](../reframe-alps/SKILL.md).
   Regular testing is limited to **2-node checks** — this covers the whole
   validated suite. **3-node checks are on-demand only** and cannot run
   under the standard driver (the driver's full-node allocation holds the
-  node a 3-node check needs → PENDING(Resources) forever; jobs
-  151495/151496, cancelled after 40 min). On-demand 3-node runs must
+  node a 3-node check needs → PENDING(Resources) forever — a
+  driver/check deadlock, observed 2026-12-09, cancelled after 40 min).
+  On-demand 3-node runs must
   bypass the driver (submit the check job directly / run reframe outside
   an allocation) and monopolize the cluster (~15–30 min) around a ~10 min
   computation. `PyTorchDdpCeNv %num_nodes=1` (~5 min) is the regular
@@ -86,7 +87,7 @@ templated for Alps and breaks container starts:
 | Hook | Failure on lys |
 |------|----------------|
 | `10-netstack.sh` | mounts a netstack artifact from `/capstor` — not mounted on lys |
-| `89-libfabric-cxi.sh` | mounts `/opt/cray/libfabric/host/lib64/libfabric.so.1` (Alps layout); **hard-fails** the container on lys (verified by probe job 150940) |
+| `89-libfabric-cxi.sh` | mounts `/opt/cray/libfabric/host/lib64/libfabric.so.1` (Alps layout); **hard-fails** the container on lys (verified by container probe) |
 
 Every container start on lys therefore needs:
 
@@ -124,7 +125,7 @@ stack breaks again, the fallback is restored from the branch history.
 
 ## 4.  SCRATCH corruption — the EDF `[env]` fix
 
-> **Status: LIVE BUG (reported to sysadmins 2026-12-09, jobs 151255/151257).**
+> **Status: LIVE BUG (reported to sysadmins 2026-12-09).**
 > Workaround: `reframe-fix.toml` — a variant EDF with a literal `[env]`
 > section. **All lys drivers must use this EDF** until the platform fix lands.
 
@@ -162,7 +163,7 @@ store.
 
 ## 5.  SLURM_CPU_BIND propagation — the driver scrub
 
-> **Status: LIVE BUG (found 2026-12-09, jobs 151373–151375).**
+> **Status: LIVE BUG (found 2026-12-09).**
 > Workaround: scrub the stale binding variables in the driver script
 > before reframe runs. **Every lys driver must include this scrub.**
 
@@ -190,11 +191,11 @@ srun --environment="${SCRATCH}/reframe/reframe-fix.toml" \
 ```
 
 **Evidence chain (2026-12-09):**
-- Job 151373: dumped the container's SLURM_* env — the full mask is
-  inherited from the driver's srun.
-- Job 151374: submitted a test job FROM the container — it failed with
-  the identical binding error, proving the propagation.
-- Job 151375: driver with the scrub → **SphExa_CE PASSED** (15.89 s).
+- Dumped the container's SLURM_* env — the full mask is inherited from
+  the driver's srun.
+- Submitted a test job FROM the container — it failed with the identical
+  binding error, proving the propagation.
+- Driver with the scrub → **SphExa_CE PASSED** (15.89 s).
 
 **General lesson:** any environment variable set in the driver's job
 propagates through the sbatch chain into the check jobs. SCRATCH and
@@ -238,13 +239,13 @@ Pitfalls:
   effect on where reframe runs inside the container.
 - Repo transfer: `git archive --format=tar.gz --prefix=crt/ HEAD`
   (plain `git archive` to a `.tar.gz` name produces an uncompressed tar —
-  job 150943 died on this), upload with `--account`, **poll the remote
+  a bring-up job died on this), upload with `--account`, **poll the remote
   size** (async transfer), then submit.
 - **Topology seeding (one-time)**: ReFrame's auto-detection submits a
   *native* `uv run reframe` job which fails on lys (compute nodes have no
   `uv`).  Seed once instead — run
   `reframe --detect-host-topology=${SCRATCH}/reframe/.reframe/topology/lys-normal/processor.json`
-  *inside the reframe container* (validated as job 150956).  Without it,
+  *inside the reframe container* (validated on lys).  Without it,
   checks that query devices/processors (node-burn, …) skip with
   `no topology information found for partition 'lys:normal'`.
 - **Node placement**: for 2-node cross-switch tests pin the driver to
@@ -260,12 +261,12 @@ Pitfalls:
   (`error creating $SCRATCH/.edf_imagestore: No such file or directory`)
   and every node cold-pulls multi-GB images at step-launch time; on
   multi-node steps the srun launch handshake then times out with
-  `Communication connection failure` (job 150975, NCCL batch).  Warm the
+  `Communication connection failure` (NCCL batch).  Warm the
   images natively on the target nodes first
   (`srun --container-image=<ref>` inside a driver job) — single-node
   checks tolerate cold pulls, multi-node ones do not.  A killed
   multi-node cold-pull can wedge the non-driver slurmds persistently
-  (probe job 150982: 20 attempts over 24 min, no self-recovery; needed
+  (probe: 20 attempts over 24 min, no self-recovery; needed
   admin attention).
 
   **Warm-up recipe** (inside a driver job, before a multi-node batch;
@@ -285,17 +286,17 @@ Pitfalls:
 
 ## 7.  Validated results (evidence)
 
-| Check | Result | Job |
-|-------|--------|-----|
-| `RunJobCE`, `RunNVGPUJobCE` (NGC image), `CUDA_MPS_CE`, `SSH_CE` | all OK | 150947 |
-| `SlurmGPUGresTest` (smoke test) | OK | 150924 |
-| Host-level checks (native + reframe container) | 7/7 | 150881 |
-| nvcr.io registry pull from compute node | works (anonymous auth) | 150941 |
-| `OMB_MPICH_CE` (2 nodes) | 21370 MB/s — PASS | 151502 |
-| `NCCLTestsCE %all_reduce` (2 nodes) | 136.19 GB/s — PASS | 151502 |
-| `NCCLTestsCE %sendrecv` (2 nodes) | 23.63 GB/s — PASS | 151502 |
-| `PyTorchNCCLAllReduce %num_nodes=2` | 140.75 GB/s — first 2-node allreduce on lys | 151502 |
-| `NCCLTestsCE %sendrecv` re-validation (3 runs) | 23.57 / 23.60 / 23.60 GB/s — all PASS, adjustment dropped | 151539 |
+| Check | Result |
+|-------|--------|
+| `RunJobCE`, `RunNVGPUJobCE` (NGC image), `CUDA_MPS_CE`, `SSH_CE` | all OK |
+| `SlurmGPUGresTest` (smoke test) | OK |
+| Host-level checks (native + reframe container) | 7/7 |
+| nvcr.io registry pull from compute node | works (anonymous auth) |
+| `OMB_MPICH_CE` (2 nodes) | 21370 MB/s — PASS |
+| `NCCLTestsCE %all_reduce` (2 nodes) | 136.19 GB/s — PASS |
+| `NCCLTestsCE %sendrecv` (2 nodes) | 23.63 GB/s — PASS |
+| `PyTorchNCCLAllReduce %num_nodes=2` | 140.75 GB/s — first 2-node allreduce on lys |
+| `NCCLTestsCE %sendrecv` re-validation (3 runs) | 23.57 / 23.60 / 23.60 GB/s — all PASS, adjustment dropped |
 
 First image pull per account is slow (~20–30 min for ~9.6 GB OMB image);
 cached in `${SCRATCH}/.edf_imagestore` afterwards.
@@ -314,19 +315,20 @@ Excluded by policy/verification:
 - **node budget** (> 3 usable nodes): `PyTorchDdpCeNvlarge %num_nodes=8`,
   the whole `omb_mbw_mr.py` family (`PerSwitch`, `FullTopology`) — it runs
   only on the large vclusters; the lys exception was dropped 2026-12-10.
-  `PyTorchNCCLAllReduce` is **validated at `%num_nodes=2`** (job 151502,
-  140.75 GB/s) — the lys guard skips only `num_nodes > 3`.
+  `PyTorchNCCLAllReduce` is **validated at `%num_nodes=2`** (140.75 GB/s);
+  its 8-node default can never be scheduled on lys — the `-S` override
+  is essential.
 - **known-failing upstream on GH200** (PR #670):
   `CPUNodeBurnGemmCE`/`CPUNodeBurnStreamCE` — the burn matrix/references
   are not calibrated for the 4-Grace-module GH200 CPU configuration
   (pre-existing failure on starlex too); the CUDA variants pass on lys
-  (jobs 150958, 150960) and are the meaningful node-burn checks there
+  (validated 2026-12-09) and are the meaningful node-burn checks there
 - **storage**: ritom/capstor/iopsstor tests need `/vast` rewrites
 - `InvalidAccount` needs the `remote` feature dropped from `lys:normal`
   (it is `local=True`, `-remote`)
 
 NCCL-over-CXI inside containers is **validated** on the 2-node pair
-(NCCLTestsCE all_reduce 136.19 GB/s, sendrecv 23.63 GB/s — job 151502);
+(NCCLTestsCE all_reduce 136.19 GB/s, sendrecv 23.63 GB/s — validated 2026-12-09);
 the host libfabric mounts carry the plugin path.
 
 ## 9.  Key files

@@ -53,7 +53,8 @@
 #   R5 (2026-12-10): check jobs get AT MOST 2 nodes — 3 usable nodes
 #       minus 1 for this driver. 3-node checks are on-demand only and
 #       must NOT run under this driver: the full-node allocation holds
-#       the node they need (PENDING(Resources) forever; jobs 151495/151496).
+#       the node they need (PENDING(Resources) forever — observed as a
+#       driver/check deadlock, 2026-12-09).
 # =============================================================================
 
 #SBATCH --job-name=lys-DRIVER_NAME
