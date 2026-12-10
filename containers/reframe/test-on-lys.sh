@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Local driver script (runs on clariden) that runs the ReFrame smoke test
+# Local driver script (runs on any FirecREST-capable host) that runs the ReFrame smoke test
 # inside the container on lys via FirecREST.
 
 set -euo pipefail
@@ -35,7 +35,13 @@ echo "==> Ensuring remote working directory ${REMOTE_DIR} exists"
 firecrest mkdir -p "${REMOTE_DIR}"
 
 echo "==> Uploading test scripts to ${REMOTE_DIR}"
-firecrest upload "${ACCOUNT_ARGS[@]}" "${SCRIPT_DIR}/reframe.toml" "${REMOTE_DIR}" reframe.toml
+# Fill the EDF template (W1 SCRATCH fix) with this user's scratch path
+# and upload it under a NEW name; the submit script renames it into
+# place at job start (f7t uploads over an existing filename no-op).
+USER_SCRATCH="${REMOTE_SCRATCH}/${REMOTE_USER}"
+sed "s|__USER_SCRATCH__|${USER_SCRATCH}|g" \
+    "${SCRIPT_DIR}/reframe-fix.toml" > "${SCRIPT_DIR}/reframe-fix.new.toml"
+firecrest upload "${ACCOUNT_ARGS[@]}" "${SCRIPT_DIR}/reframe-fix.new.toml" "${REMOTE_DIR}" reframe-fix.new.toml
 firecrest upload "${ACCOUNT_ARGS[@]}" "${SCRIPT_DIR}/submit-reframe-lys-firecrest.sh" "${REMOTE_DIR}" submit-reframe-lys-firecrest.sh
 
 echo "==> Making remote test script executable"

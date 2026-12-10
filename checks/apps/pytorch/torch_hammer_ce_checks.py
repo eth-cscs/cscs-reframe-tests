@@ -40,7 +40,11 @@ class TorchHammerBase(rfm.RunOnlyRegressionTest):
         ]
         if self.duration > 0:
             self.executable_opts.append(f'--duration={self.duration}')
-            self.time_limit = int(self.duration * 2.5)
+            # Floor the limit at 5 min: container startup (image pull +
+            # multi-GPU init) adds ~2 min of wall time over the bare
+            # workload, so the 2.5x duration multiplier alone yields a
+            # limit the job cannot meet (lys job 151577 TIMEOUT).
+            self.time_limit = max(300, int(self.duration * 2.5))
 
 
 @rfm.simple_test

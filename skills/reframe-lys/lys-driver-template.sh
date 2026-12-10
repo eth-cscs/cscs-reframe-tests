@@ -21,8 +21,10 @@
 #     literal SCRATCH value, bypassing the token-export mangling that
 #     corrupts $SCRATCH inside the driver container. Without this, pyxis
 #     computes an invalid imagestore path and cold pulls trigger the
-#     per-step re-pull storm (the 11-27 mechanism). The EDF is referenced
-#     in the srun --environment line below — do not change that path.
+#     per-step re-pull storm (the 11-27 mechanism). The EDF is now
+#     shipped in the repo as containers/reframe/reframe-fix.toml (a
+#     template; test-on-lys.sh fills and uploads it) - the path in the
+#     srun --environment line below must match.
 #
 # W2 — SLURM_CPU_BIND scrub (driver-script unset):
 #     The driver srun sets SLURM_CPU_BIND (and friends) with a full-node
@@ -40,7 +42,12 @@
 #
 # -----------------------------------------------------------------------------
 # OPERATIONAL RULES (from the milestone-A runbook):
-#   R1: The driver must run on nid005508 (never occupy a pair node).
+#   R1: Pin the driver to ONE node and keep >= 2 nodes free for the
+#       checks (never occupy a node a check needs: the full-node driver
+#       allocation holds it and the check deadlocks in PENDING). On lys
+#       the proven example pin is nid005508 - it keeps the healthy pair
+#       5509/7670 free for the checks; see the node table in SKILL.md
+#       for the current healthy set.
 #   R2: 2-node checks must run ONE per reframe invocation (concurrent
 #       2-node jobs block-cancel each other).
 #   R3: Stage dirs persist for FAILED checks only; successful checks'
@@ -56,6 +63,8 @@
 #SBATCH --job-name=lys-DRIVER_NAME
 #SBATCH --time=00:30:00
 #SBATCH --nodes=1
+# Example pin per R1 (any single node the checks do NOT need works);
+# on lys nid005508 keeps the pair 5509/7670 free for check jobs.
 #SBATCH --nodelist=nid005508
 
 CRT=${SCRATCH}/reframe/crt
