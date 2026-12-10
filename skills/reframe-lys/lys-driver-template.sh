@@ -9,12 +9,13 @@
 #   firecrest submit --working-dir ${SCRATCH}/reframe \
 #       remote://${SCRATCH}/reframe/<this-script>.sh
 #
-# This template embodies ALL THREE lys workarounds (see skills/reframe-lys/
-# SKILL.md §3–§6 for the full story). Do NOT remove any of them unless the
-# corresponding platform fix has landed and been verified.
+# This template embodies the lys workaround stack, W1+W2 (see
+# skills/reframe-lys/SKILL.md §3–§6 for the full story). Do NOT remove
+# either unless the corresponding platform fix has landed and been
+# verified.
 #
 # -----------------------------------------------------------------------------
-# THE WORKAROUND STACK (all three are needed for every lys driver):
+# THE WORKAROUND STACK (both are needed for every lys driver):
 #
 # W1 — SCRATCH fix (EDF [env] override):
 #     The driver EDF (reframe-fix.toml) carries an [env] section with a
@@ -34,11 +35,6 @@
 #     (smaller) allocation: "CPU binding outside of job step allocation"
 #     → "Unable to satisfy cpu bind request" → task launch failure.
 #     The unset in the bash -c below scrubs these before reframe runs.
-#
-# W3 — Config access-block (config/systems/lys.py):
-#     lys.py now carries 'access': [account, --gpus-per-node=4] matching
-#     every other vcluster (daint, clariden, santis, starlex, turnen).
-#     This is parity, not a binding fix — but keep it for consistency.
 #
 # -----------------------------------------------------------------------------
 # OPERATIONAL RULES (from the milestone-A runbook):

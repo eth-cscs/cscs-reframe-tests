@@ -219,7 +219,7 @@ workaround stack):
 CRT=${SCRATCH}/reframe/crt
 export CRT
 
-# --- WORKAROUND STACK (W1 + W2 + W3; see §4–§5 above) ---
+# --- WORKAROUND STACK (W1 + W2; see §4–§5 above) ---
 srun --environment="${SCRATCH}/reframe/reframe-fix.toml" \
     bash -c 'unset SLURM_CPU_BIND SLURM_CPU_BIND_LIST SLURM_CPU_BIND_TYPE \
              SLURM_DISTRIBUTION SLURM_JOB_CPUS_PER_NODE SLURM_JOB_GPUS \
