@@ -15,11 +15,9 @@ sys.path.append(str(pathlib.Path(__file__).parent.parent.parent.parent /
                     'mixins'))
 
 from container_engine import ContainerEngineMixin  # noqa: E402
-from lys_host_stack import LysHostStackMixin       # noqa: E402
 
 
-class NodeBurnCE(rfm.RunOnlyRegressionTest, ContainerEngineMixin,
-                 LysHostStackMixin):
+class NodeBurnCE(rfm.RunOnlyRegressionTest, ContainerEngineMixin):
     '''The base class of the node burn test using the Container Engine.
 
        Every child class of `NodeBurnCE` can be made flexible on demand by

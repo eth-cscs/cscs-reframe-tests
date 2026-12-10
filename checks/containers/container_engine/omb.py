@@ -18,7 +18,6 @@ sys.path.append(str(pathlib.Path(__file__).parent.parent.parent / 'mixins'))
 from container_engine import ContainerEngineMixin  # noqa: E402
 from slurm_mpi_pmi2 import SlurmMpiPmi2Mixin       # noqa: E402
 from slurm_mpi_pmix import SlurmMpiPmixMixin       # noqa: E402
-from lys_host_stack import LysHostStackMixin       # noqa: E402
 
 
 class OMB_Host_Netstack_Mixin(rfm.RegressionTestPlugin):
@@ -36,11 +35,7 @@ class OMB_Skybox_Mixin(rfm.RegressionTestPlugin):
         self.spank_option = 'edf'
 
 
-class OMB_Base_CE(rfm.RunOnlyRegressionTest, ContainerEngineMixin,
-                  LysHostStackMixin):
-    # MPI over Slingshot: on lys the host libfabric stack must be mounted
-    # into the container (see LysHostStackMixin).
-    host_libfabric_mounts = True
+class OMB_Base_CE(rfm.RunOnlyRegressionTest, ContainerEngineMixin):
     valid_prog_environs = ['builtin']
     valid_systems = ['+ce']
     maintainers = ['amadonna', 'UE']

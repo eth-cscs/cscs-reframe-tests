@@ -8,7 +8,6 @@ import reframe.utility.sanity as sn
 from pytorch_test_base import PyTorchTestBase
 sys.path.append(str(pathlib.Path(__file__).parent.parent.parent / 'mixins'))
 from container_engine import ContainerEngineMixin  # noqa: E402
-from lys_host_stack import LysHostStackMixin       # noqa: E402
 
 sys.path.append(
     str(pathlib.Path(__file__).parent.parent.parent.parent / 'utility')
@@ -34,15 +33,11 @@ class test_image_tag_retrieval(rfm.RunOnlyRegressionTest):
 
 
 @rfm.simple_test
-class PyTorchDdpCeNv(PyTorchTestBase, ContainerEngineMixin,
-                     LysHostStackMixin):
+class PyTorchDdpCeNv(PyTorchTestBase, ContainerEngineMixin):
     descr = ('Check the training throughput using the ContainerEngine and '
              'NVIDIA NGC')
     valid_systems = ['+ce +nvgpu']
     maintainers = ['ml-team']
-    # NCCL over Slingshot: on lys the host libfabric stack must be mounted
-    # into the container (see LysHostStackMixin).
-    host_libfabric_mounts = True
     aws_ofi_nccl = parameter([True])
     curated_images = ['nvcr.io#nvidia/pytorch:25.06-py3']
 

@@ -11,7 +11,6 @@ import reframe.utility.sanity as sn
 
 sys.path.append(str(pathlib.Path(__file__).parent.parent.parent / 'mixins'))
 from container_engine import ContainerEngineMixin  # noqa: E402
-from lys_host_stack import LysHostStackMixin       # noqa: E402
 
 
 class TorchHammerBase(rfm.RunOnlyRegressionTest):
@@ -45,8 +44,7 @@ class TorchHammerBase(rfm.RunOnlyRegressionTest):
 
 
 @rfm.simple_test
-class TorchHammerCEMultiGPU(TorchHammerBase, ContainerEngineMixin,
-                            LysHostStackMixin):
+class TorchHammerCEMultiGPU(TorchHammerBase, ContainerEngineMixin):
     descr = 'Torch Hammer CE Multi-GPU Benchmark'
     valid_systems = ['+ce +nvgpu']
     valid_prog_environs = ['builtin']

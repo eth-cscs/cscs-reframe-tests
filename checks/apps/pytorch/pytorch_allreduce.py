@@ -13,7 +13,6 @@ import reframe.utility.sanity as sn
 sys.path.append(str(pathlib.Path(__file__).parent.parent.parent / 'mixins'))
 
 from container_engine import ContainerEngineMixin  # noqa: E402
-from lys_host_stack import LysHostStackMixin       # noqa: E402
 
 sys.path.append(
     str(pathlib.Path(__file__).parent.parent.parent.parent / 'utility')
@@ -22,11 +21,7 @@ from nvcr import nvidia_image_tags
 
 
 @rfm.simple_test
-class PyTorchNCCLAllReduce(rfm.RunOnlyRegressionTest, ContainerEngineMixin,
-                           LysHostStackMixin):
-    # NCCL over Slingshot: on lys the host libfabric stack must be mounted
-    # into the container (see LysHostStackMixin).
-    host_libfabric_mounts = True
+class PyTorchNCCLAllReduce(rfm.RunOnlyRegressionTest, ContainerEngineMixin):
     descr = 'All-reduce PyTorch benchmark with CE (NCCL version)'
     valid_systems = ['+nvgpu']
     valid_prog_environs = ['builtin']

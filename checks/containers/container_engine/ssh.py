@@ -13,12 +13,10 @@ import reframe.utility.sanity as sn
 sys.path.append(str(pathlib.Path(__file__).parent.parent.parent / 'mixins'))
 
 from container_engine import ContainerEngineMixin  # noqa: E402
-from lys_host_stack import LysHostStackMixin       # noqa: E402
 
 
 @rfm.simple_test
-class SSH_CE(rfm.RunOnlyRegressionTest, ContainerEngineMixin,
-             LysHostStackMixin):
+class SSH_CE(rfm.RunOnlyRegressionTest, ContainerEngineMixin):
     descr = 'Checks if SSH is available with CE'
     valid_prog_environs = ['builtin']
     valid_systems = ['+ce']

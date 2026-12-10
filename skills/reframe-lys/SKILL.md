@@ -101,8 +101,11 @@ dies in hook 89).
 
 **MPI containers** additionally need the host libfabric stack (OFI 1.29.1
 with the `cxi` provider) mounted where the container loader searches —
-this is productized in `checks/mixins/lys_host_stack.py`
-(`LysHostStackMixin`, no-op on every other system):
+during the 2026-11-27 → 12-07 breakage this was productized in a fallback
+mixin (`checks/mixins/lys_host_stack.py`, no-op on every other system);
+**the mixin and its CE-check wiring were removed from the tree on
+2026-12-10** (restore from the branch history if the hook stack breaks
+again). The mechanism, for reference:
 
 - mount `/opt/cray/libfabric/2.3.1/lib64/libfabric.so.1` over
   `/lib/libfabric.so.1` **and** `/usr/lib/libfabric.so.1`, plus its ~28
@@ -115,8 +118,9 @@ this is productized in `checks/mixins/lys_host_stack.py`
 
 The clean fix is an admin-side symlink
 `/opt/cray/libfabric/host/lib64 -> 2.3.1/lib64` (reported to the lys
-administrators 2026-11); once in place, the mixin's mounts and the exports
-can be dropped.
+administrators 2026-11, still open); the workaround is dropped from the
+tree regardless — if the symlink lands, nothing changes, and if the hook
+stack breaks again, the fallback is restored from the branch history.
 
 ## 4.  SCRATCH corruption — the EDF `[env]` fix
 

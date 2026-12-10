@@ -13,7 +13,6 @@ import reframe.utility.sanity as sn
 sys.path.append(str(pathlib.Path(__file__).parent.parent.parent / 'mixins'))
 
 from container_engine import ContainerEngineMixin  # noqa: E402
-from lys_host_stack import LysHostStackMixin       # noqa: E402
 
 
 class enroot_import_image(rfm.RunOnlyRegressionTest):
@@ -43,8 +42,7 @@ class enroot_import_image_ngc(enroot_import_image):
 
 
 @rfm.simple_test
-class RunJobCE(rfm.RunOnlyRegressionTest, ContainerEngineMixin,
-               LysHostStackMixin):
+class RunJobCE(rfm.RunOnlyRegressionTest, ContainerEngineMixin):
     descr = 'CE check with Dockerhub import and simple image run (ubuntu)'
     valid_systems = ['+ce']
     valid_prog_environs = ['builtin']
@@ -65,8 +63,7 @@ class RunJobCE(rfm.RunOnlyRegressionTest, ContainerEngineMixin,
 
 
 @rfm.simple_test
-class RunNVGPUJobCE(rfm.RunOnlyRegressionTest, ContainerEngineMixin,
-                    LysHostStackMixin):
+class RunNVGPUJobCE(rfm.RunOnlyRegressionTest, ContainerEngineMixin):
     descr = 'CE check with NGC import and Stream job on GPU'
     valid_systems = ['+ce +nvgpu']
     valid_prog_environs = ['builtin']

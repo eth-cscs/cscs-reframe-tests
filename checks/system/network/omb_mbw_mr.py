@@ -58,7 +58,6 @@ sys.path.append(str(pathlib.Path(__file__).parent.parent.parent / 'mixins'))
 
 from container_engine import ContainerEngineMixin  # noqa: E402
 from slurm_mpi_pmi2 import SlurmMpiPmi2Mixin       # noqa: E402
-from lys_host_stack import LysHostStackMixin       # noqa: E402
 from switch_topology import (                      # noqa: E402
     _partition_nodes_json,
     all_partition_nodes,
@@ -114,11 +113,7 @@ def _extract_reservation(options):
 
 class OMB_MBW_MR_Base(rfm.RunOnlyRegressionTest,
                       ContainerEngineMixin,
-                      SlurmMpiPmi2Mixin,
-                      LysHostStackMixin):
-    # MPI over Slingshot: on lys the host libfabric stack must be mounted
-    # into the container (see LysHostStackMixin).
-    host_libfabric_mounts = True
+                      SlurmMpiPmi2Mixin):
     """Base class for OSU Multiple Bandwidth / Message Rate checks.
 
     Set the MPICH Container Engine image with the CXI hook for

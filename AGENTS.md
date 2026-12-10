@@ -10,7 +10,8 @@ The agent-facing knowledge for this repository lives in two skills:
 - [`skills/reframe-lys/SKILL.md`](skills/reframe-lys/SKILL.md): the
   **lys** vcluster (CHUV TRE) — FirecREST-driven execution without SSH
   access, container hook-stack notes (workaround fixed server-side
-  2026-12-07, kept as fallback), node-budget constraints, topology
+  2026-12-07; the fallback mixin was removed from the tree 2026-12-10),
+  node-budget constraints, topology
   seeding, and the container-only (no uenv) test scope.
 
 - **AI agents** — before writing, reviewing or running ReFrame tests,
