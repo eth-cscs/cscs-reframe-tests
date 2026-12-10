@@ -58,7 +58,7 @@
 # =============================================================================
 
 #SBATCH --job-name=lys-DRIVER_NAME
-#SBATCH --time=00:30:00
+#SBATCH --time=02:00:00   # 30 min is the measured batch floor (I1+I2); 2 h = margin
 #SBATCH --nodes=1
 # Example pin per R1 (any single node the checks do NOT need works);
 # on lys nid005508 keeps the pair 5509/7670 free for check jobs.

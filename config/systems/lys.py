@@ -33,8 +33,9 @@ site_configuration = {
                         'cn_memory': 870000,
                     },
                     'features': [
-                        'ce', 'gpu', 'nvgpu', 'remote', 'scontrol', 'uenv',
+                        'ce', 'gpu', 'nvgpu', 'remote', 'scontrol',
                         'hugepages_slurm'],
+                    # account verified on lys (2026-12-10): osgroup() is Slurm-accepted
                     'access': [
                         f'--account={osext.osgroup()}',
                         f'--gpus-per-node=4'],

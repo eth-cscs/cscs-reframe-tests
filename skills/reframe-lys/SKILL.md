@@ -46,9 +46,13 @@ systems, see [`skills/reframe-alps/SKILL.md`](../reframe-alps/SKILL.md).
   training-throughput signal.
 
 - No login partition in `config/systems/lys.py`; features are
-  `['ce', 'gpu', 'nvgpu', 'remote', 'scontrol', 'uenv', 'hugepages_slurm']`
-  — `uenv`/`remote` are clariden leftovers, nothing in the lys scope uses
-  them.  4 × GH200 (`sm_90`) per node; 4 HSN NICs (`hsn0–3`) + `nmn0`.
+  `['ce', 'gpu', 'nvgpu', 'remote', 'scontrol', 'hugepages_slurm']`
+  after a scope audit (2026-12-10): `uenv` was a clariden leftover with
+  no lys-scope subscriber — worse, it attracted uenv-environment checks
+  that cannot resolve on lys — and was removed.  `remote` is
+  load-bearing: `SlurmGPUGresTest` inherits `+remote`.  `scontrol` and
+  `hugepages_slurm` stay for the upcoming system/slurm scope.
+  4 × GH200 (`sm_90`) per node; 4 HSN NICs (`hsn0–3`) + `nmn0`.
 - Storage is **`/vast` only** (NFS, ~1.7 PB): `$SCRATCH=/vast/scratch/<user>`.
   There is **no** `/store`, `/project`, `/capstor`, `/iopsstor`, `/ritom`.
 - Outbound network (DNS/HTTPS) is **open** from compute nodes; JFrog and
@@ -105,8 +109,10 @@ with the `cxi` provider) mounted where the container loader searches —
 during the 2026-11-27 → 12-07 breakage this was productized in a fallback
 mixin (`checks/mixins/lys_host_stack.py`, no-op on every other system);
 **the mixin and its CE-check wiring were removed from the tree on
-2026-12-10** (restore from the branch history if the hook stack breaks
-again). The mechanism, for reference:
+2026-12-10** (if the hook stack breaks again, restore the mixin from
+the tree just before `076c2785` on `lys/pr-1612`:
+`git checkout 076c2785^ -- checks/mixins/lys_host_stack.py`).
+The mechanism, for reference:
 
 - mount `/opt/cray/libfabric/2.3.1/lib64/libfabric.so.1` over
   `/lib/libfabric.so.1` **and** `/usr/lib/libfabric.so.1`, plus its ~28
@@ -121,7 +127,8 @@ The clean fix is an admin-side symlink
 `/opt/cray/libfabric/host/lib64 -> 2.3.1/lib64` (reported to the lys
 administrators 2026-11, still open); the workaround is dropped from the
 tree regardless — if the symlink lands, nothing changes, and if the hook
-stack breaks again, the fallback is restored from the branch history.
+stack breaks again, the fallback is restored from the tree just before
+`076c2785` (see above).
 
 ## 4.  SCRATCH corruption — the EDF `[env]` fix
 

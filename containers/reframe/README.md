@@ -130,8 +130,8 @@ start cleanly on lys with no OCI annotations (verified single- and
 two-node).  The former workaround — the two annotation overrides and the
 host-libfabric mount set for MPI containers — was productized in
 `checks/mixins/lys_host_stack.py` during the outage and **removed from
-the tree on 2026-12-10** (restore from the branch history if the hook
-stack breaks again).
+the tree on 2026-12-10** (if the hook stack breaks again, restore from
+the tree just before `076c2785` on `lys/pr-1612`).
 
 The complete lys run-book — hook-stack details, MPI host-libfabric
 mounts, FirecREST-driven suite running, node budget, and validated
