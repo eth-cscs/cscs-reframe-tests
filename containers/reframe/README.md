@@ -128,9 +128,10 @@ Then run the test as usual:
 The lys host hook stack was **fixed server-side on 2026-12-07**: containers
 start cleanly on lys with no OCI annotations (verified single- and
 two-node).  The former workaround — the two annotation overrides and the
-host-libfabric mount set for MPI containers — remains available as a
-fallback in `checks/mixins/lys_host_stack.py` (`LysHostStackMixin`,
-applied only when `lys_hook_workaround = True`).
+host-libfabric mount set for MPI containers — was productized in
+`checks/mixins/lys_host_stack.py` during the outage and **removed from
+the tree on 2026-12-10** (restore from the branch history if the hook
+stack breaks again).
 
 The complete lys run-book — hook-stack details, MPI host-libfabric
 mounts, FirecREST-driven suite running, node budget, and validated

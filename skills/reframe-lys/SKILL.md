@@ -334,6 +334,5 @@ the host libfabric mounts carry the plugin path.
 | File | Purpose |
 |------|---------|
 | `config/systems/lys.py` | system config (single `normal` partition) |
-| `checks/mixins/lys_host_stack.py` | `LysHostStackMixin` — hook workaround (fallback since 12-07 fix) + temporary healthy-node pin |
 | `containers/reframe/README.md` | workflow docs incl. the "lys container notes" section |
 | `$SCRATCH/reframe/reframe.toml` (on lys) | the reframe driver container EDF |
