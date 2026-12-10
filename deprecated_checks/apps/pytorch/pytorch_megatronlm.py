@@ -506,7 +506,10 @@ class PyTorchMegatronLM(rfm.RunOnlyRegressionTest):
 
 @rfm.simple_test
 class PyTorchMegatronLM_CE(PyTorchMegatronLM, ContainerEngineMixin):
-    valid_systems = ['+nvgpu +ce']
+    # Disabling test: it is no longer receiving updates from users and is
+    # no longer maintained.
+    valid_systems = []
+    # valid_systems = ['+nvgpu +ce']
     valid_prog_environs = ['builtin']
     maintainers = ['UE', 'SSA']
     container_image = 'docker://jfrog.svc.cscs.ch#reframe-oci/pytorch:25.01-py3_nvrtc-12.9'
@@ -544,7 +547,10 @@ class PyTorchMegatronLM_CE(PyTorchMegatronLM, ContainerEngineMixin):
 
 @rfm.simple_test
 class PyTorchMegatronLM_UENV(PyTorchMegatronLM):
-    valid_systems = ['+nvgpu +uenv']
+    # Disabling test: it is no longer receiving updates from users and is
+    # no longer maintained.
+    valid_systems = []
+    # valid_systems = ['+nvgpu +uenv']
     valid_prog_environs = ['+pytorch']
     maintainers = ['UE', 'SSA']
 
