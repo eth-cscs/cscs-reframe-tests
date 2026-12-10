@@ -3,9 +3,10 @@ name: reframe-lys
 description: >
   Use when developing, reviewing, or running ReFrame tests on the lys
   vcluster (CHUV TRE): FirecREST-driven execution without SSH access,
-  container hook-stack notes (workaround fixed server-side 2026-12-07,
-  kept as fallback), node-budget constraints, topology seeding, and the
-  container-only (no uenv) test scope.
+  container hook-stack notes (workaround fixed server-side 2026-12-07;
+  the fallback mixin was removed from the tree 2026-12-10), node-budget
+  constraints, topology seeding, and the container-only (no uenv) test
+  scope.
 ---
 
 # reframe-lys — Working with ReFrame on the lys vcluster
@@ -249,6 +250,10 @@ srun --environment="${SCRATCH}/reframe/reframe-fix.toml" \
     || echo "!!! <CheckName> FAILED (rc=$?)"
 ```
 
+The skeleton is the minimal shape; the canonical, ready-to-copy driver —
+with the W1+W2 rationale and the operational rules R1–R5 in its header —
+is [`lys-driver-template.sh`](lys-driver-template.sh).
+
 Pitfalls:
 
 - **Absolute `-C`/`-c` paths are required**: the reframe EDF pins
@@ -354,4 +359,7 @@ the host libfabric mounts carry the plugin path.
 |------|---------|
 | `config/systems/lys.py` | system config (single `normal` partition) |
 | `containers/reframe/README.md` | workflow docs incl. the "lys container notes" section |
+| `containers/reframe/test-on-lys.sh` | local runner: fills + uploads the EDF (polls until it lands), submits, waits, fetches the log |
+| `containers/reframe/submit-reframe-lys-firecrest.sh` | remote submit script: `mv` guard for the fresh EDF + the reframe smoke invocation |
+| `skills/reframe-lys/lys-driver-template.sh` | the canonical batch driver — W1+W2 rationale and rules R1–R5 in the header |
 | `containers/reframe/reframe-fix.toml` | driver EDF template (W1); `test-on-lys.sh` fills + uploads it as `$SCRATCH/reframe/reframe-fix.toml` |
