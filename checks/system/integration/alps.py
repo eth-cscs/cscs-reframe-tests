@@ -842,6 +842,11 @@ if __name__ == '__main__':
 else:
     import reframe as rfm  # noqa: F401
 
+    # Keep ReFrame loading this file across versions: <= 4.11.0 detects
+    # test files by a reframe import, >= 4.11.1 by any read of
+    # simple_test, since the checks here are registered dynamically by
+    # utils.py (reframe-hpc/reframe#3672).
+    rfm.simple_test
     check.MODULE_NAME = __name__
 
 create_checks(check)
