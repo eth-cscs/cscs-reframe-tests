@@ -7,6 +7,8 @@
 # ReFrame CSCS settings
 #
 
+import reframe.utility.osext as osext
+
 site_configuration = {
     'systems': [
          {
@@ -33,6 +35,9 @@ site_configuration = {
                     'features': [
                         'ce', 'gpu', 'nvgpu', 'remote', 'scontrol', 'uenv',
                         'hugepages_slurm'],
+                    'access': [
+                        f'--account={osext.osgroup()}',
+                        f'--gpus-per-node=4'],
                     'resources': [
                         {
                             'name': 'switches',
