@@ -14,7 +14,10 @@ export FIRECREST_SYSTEM=lys
 # `firecrest id` fails against the lys deployment with CLI 3.7.x ("Operation
 # failed: 'group'": the server returns `groups` as a list and no singular
 # `group` key). Fall back to FIRECREST_REMOTE_USER in that case.
-REMOTE_USER="${FIRECREST_REMOTE_USER:-$(firecrest id 2>/dev/null | awk -F'[()]' '{print $2}')}"
+REMOTE_USER="${FIRECREST_REMOTE_USER:-}"
+if [[ -z "${REMOTE_USER}" ]]; then
+    REMOTE_USER="$(firecrest id 2>/dev/null | awk -F'[()]' '{print $2}' || true)"
+fi
 if [[ -z "${REMOTE_USER}" ]]; then
     echo "ERROR: could not determine the remote user." >&2
     echo "       'firecrest id' failed and FIRECREST_REMOTE_USER is unset." >&2
@@ -41,14 +44,14 @@ echo "==> Uploading test scripts to ${REMOTE_DIR}"
 USER_SCRATCH="${REMOTE_SCRATCH}/${REMOTE_USER}"
 sed "s|__USER_SCRATCH__|${USER_SCRATCH}|g" \
     "${SCRIPT_DIR}/reframe-fix.toml" > "${SCRIPT_DIR}/reframe-fix.new.toml"
-firecrest upload "${ACCOUNT_ARGS[@]}" "${SCRIPT_DIR}/reframe-fix.new.toml" "${REMOTE_DIR}" reframe-fix.new.toml
-firecrest upload "${ACCOUNT_ARGS[@]}" "${SCRIPT_DIR}/submit-reframe-lys-firecrest.sh" "${REMOTE_DIR}" submit-reframe-lys-firecrest.sh
+firecrest upload ${ACCOUNT_ARGS[@]+"${ACCOUNT_ARGS[@]}"} "${SCRIPT_DIR}/reframe-fix.new.toml" "${REMOTE_DIR}" reframe-fix.new.toml
+firecrest upload ${ACCOUNT_ARGS[@]+"${ACCOUNT_ARGS[@]}"} "${SCRIPT_DIR}/submit-reframe-lys-firecrest.sh" "${REMOTE_DIR}" submit-reframe-lys-firecrest.sh
 
 echo "==> Making remote test script executable"
 firecrest chmod "${REMOTE_DIR}/submit-reframe-lys-firecrest.sh" 755
 
 echo "==> Submitting remote test job"
-SUBMIT_OUT=$(firecrest submit --working-dir "${REMOTE_DIR}" "remote://${REMOTE_DIR}/submit-reframe-lys-firecrest.sh")
+SUBMIT_OUT="$(firecrest submit --working-dir "${REMOTE_DIR}" "remote://${REMOTE_DIR}/submit-reframe-lys-firecrest.sh" || true)"
 echo "${SUBMIT_OUT}"
 
 JOBID=$(echo "${SUBMIT_OUT}" | jq -r '.jobId')
