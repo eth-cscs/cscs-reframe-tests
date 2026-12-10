@@ -25,14 +25,6 @@ class PyTorchNCCLAllReduce(rfm.RunOnlyRegressionTest, ContainerEngineMixin):
     descr = 'All-reduce PyTorch benchmark with CE (NCCL version)'
     valid_systems = ['+nvgpu']
     valid_prog_environs = ['builtin']
-
-    @run_after('init')
-    def lys_node_budget(self):
-        # lys has 3 usable nodes; the default 8-node allreduce can never
-        # run there (see PyTorchDdpCeNvlarge for the same guard).
-        if (self.current_system.name == 'lys' and self.num_nodes > 3):
-            self.skip(f'{self.num_nodes}-node allreduce exceeds the lys '
-                      f'node budget (3 usable nodes)')
     num_nodes = variable(int, value=8)
     sourcesdir = None
     curated_images = ['nvcr.io#nvidia/pytorch:25.06-py3']
