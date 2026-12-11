@@ -117,9 +117,16 @@ class NVSHMEMAlltoallLatencyUENV(NVSHMEMPerftestBase):
     descr = 'NVSHMEM device alltoall latency on all GPUs of 2 nodes'
     benchmark = 'coll/alltoall_latency'
     num_nodes = variable(int, value=2)
+    # The small-message latency depends on the placement of the two nodes in
+    # the dragonfly network (daint, prgenv-gnu/26.9:v3): ~38 us with both
+    # nodes in the same group (as with sbatch --switches=1, which would pass
+    # a 45 us limit), 48-50 us with the nodes in different groups.  The test
+    # does not request --switches=1, to avoid long queue times, so the limit
+    # (54 us) covers cross-group placement.  NVLink problems are caught by
+    # NVSHMEMPutBandwidthUENV %placement=intranode.
     reference_per_uarch = {
         'gh200': {
-            'latency': (36.0, None, 0.25, 'us'),
+            'latency': (36.0, None, 0.5, 'us'),
             'busbw': (8.7, -0.15, None, 'GB/s'),
         },
     }
