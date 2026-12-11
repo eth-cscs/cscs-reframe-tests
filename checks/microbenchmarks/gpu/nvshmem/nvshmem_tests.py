@@ -38,17 +38,28 @@ class NVSHMEMPerftestBase(rfm.RunOnlyRegressionTest,
         # The perftests are not part of the view: locate the nvshmem
         # installation in the uenv store
         self.prerun_cmds = [
-            'NVSHMEM_PERFTEST=$(echo /user-environment/linux-*/nvshmem-*'
-            '/bin/perftest/device)',
+            'export NVSHMEM_PERFTEST=$(echo /user-environment/linux-*/'
+            'nvshmem-*/bin/perftest/device)',
             'echo "NVSHMEM_PERFTEST=$NVSHMEM_PERFTEST"',
             'nvshmem-info -a | head -2'
         ]
-        self.executable = f'$NVSHMEM_PERFTEST/{self.benchmark}'
+        # One GPU per PE, selected with CUDA_VISIBLE_DEVICES=$SLURM_LOCALID.
+        #
+        # - Without binding, MPI_Init (NVSHMEM_BOOTSTRAP=mpi with
+        #   MPICH_GPU_SUPPORT_ENABLED=1) creates a CUDA context on GPU 0
+        #   before the perftest selects its GPU, and the collectives fail
+        #   with "invalid resource handle".
+        # - --gpus-per-task=1 cannot be used: where Slurm constrains the
+        #   devices of each task with cgroups (e.g. starlex) a PE cannot
+        #   access the GPUs of the other PEs, CUDA P2P over NVLink is
+        #   unavailable and NVSHMEM falls back to the network for intranode
+        #   transfers (~24 GB/s instead of ~120 GB/s).
+        self.executable = 'bash'
         self.executable_opts = [
-            f'--min_size {self.min_size}', f'--max_size {self.max_size}'
+            '-c', "'CUDA_VISIBLE_DEVICES=$SLURM_LOCALID exec "
+            f"$NVSHMEM_PERFTEST/{self.benchmark} "
+            f"--min_size {self.min_size} --max_size {self.max_size}'"
         ]
-        # One GPU per PE
-        self.job.launcher.options += ['--gpus-per-task=1']
 
     @run_before('performance')
     def set_reference(self):
@@ -198,7 +209,10 @@ class NVSHMEMRingUENV(NVSHMEMBuildBase):
       creates a CUDA context on GPU 0 before the example selects its GPU;
       without GPU binding all PEs of a node would end up on GPU 0 and the
       internode puts fail with an illegal memory access.  Each task is
-      therefore bound to one GPU with --gpus-per-task=1.
+      therefore bound to one GPU with CUDA_VISIBLE_DEVICES=$SLURM_LOCALID
+      (not with --gpus-per-task=1, which on some systems confines each task
+      to its GPU with cgroups and disables NVLink P2P, see
+      NVSHMEMPerftestBase).
     - pmi2: NVSHMEM_BOOTSTRAP=pmi with NVSHMEM_BOOTSTRAP_PMI=PMI-2 and
       srun --mpi=pmi2, no GPU binding (the plain PMI bootstrap does not work
       with libfabric).  This only works for codes without MPI: Cray MPICH
@@ -214,7 +228,6 @@ class NVSHMEMRingUENV(NVSHMEMBuildBase):
     def set_bootstrap(self):
         if self.bootstrap == 'mpi':
             self.env_vars['NVSHMEM_BOOTSTRAP'] = 'mpi'
-            self.job.launcher.options += ['--gpus-per-task=1']
         else:
             self.env_vars['NVSHMEM_BOOTSTRAP'] = 'pmi'
             self.env_vars['NVSHMEM_BOOTSTRAP_PMI'] = 'PMI-2'
@@ -223,6 +236,16 @@ class NVSHMEMRingUENV(NVSHMEMBuildBase):
                 opt for opt in self.job.launcher.options
                 if not opt.startswith('--mpi=')
             ] + ['--mpi=pmi2']
+
+    @run_before('run')
+    def bind_gpu(self):
+        # After compile: the build uses self.executable as the output name
+        if self.bootstrap == 'mpi':
+            self.executable_opts = [
+                '-c',
+                f"'CUDA_VISIBLE_DEVICES=$SLURM_LOCALID exec {self.executable}'"
+            ]
+            self.executable = 'bash'
 
     @sanity_function
     def assert_sanity(self):
