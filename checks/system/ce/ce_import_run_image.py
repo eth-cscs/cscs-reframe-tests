@@ -32,10 +32,8 @@ class enroot_import_image(rfm.RunOnlyRegressionTest):
         if f7t_remote_stage():
             # reframe runs off-system (firecrest-slurm scheduler): the
             # imported image stays in the remote stage dir, so assert
-            # on the job's own enroot summary instead of the file.
-            # Validated against enroot in the lys hook stack
-            # (CSCS_2026_05_1): `enroot import` prints a squashfs
-            # summary ("Number of directories N", ...) on stderr.
+            # on the enroot squashfs summary (`enroot import` prints
+            # "Number of directories N" on stderr).
             return sn.assert_found(r'Number of directories \d+', self.stderr)
         return sn.path_exists(os.path.join(self.stagedir, self.archive_name))
 
