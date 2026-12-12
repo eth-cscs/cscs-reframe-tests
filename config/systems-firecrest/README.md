@@ -40,3 +40,11 @@ reframe -C /path/to/cscs-reframe-tests/config/cscs.py ... -Sbuild_locally=0
 ```
 
 The processor autodetection can be really slow through FirecREST, so it is disabled in these configurations (`remote_detect: False`).
+
+## lys (CHUV TRE)
+
+`FIRECREST_SYSTEM=lys` selects `systems-firecrest/lys.py`.  lys is
+container-only (no uenvs) and has no login node — everything runs
+through FirecREST.  See `skills/reframe-lys/SKILL.md` for the
+single-command suite workflow, the node budget (3 usable GPU nodes),
+scheduler behavior notes, and the validated check references.
