@@ -174,22 +174,25 @@ GSSR, I/O and most integration checks.  Excluded by policy/verification:
 
 ## 6.  Validated results (f7t orchestrator, 2026-12-12)
 
-Full suite, single async invocation, 17/17 test cases PASS:
+Final suite run (2026-12-12), single async invocation, 17/17 test
+cases PASS, no `-S job_uid` overrides (the scheduler auto-injects the
+remote uid; numbers below are from this final run — earlier eval runs
+differed slightly):
 
 | Check | Nodes | Result |
 |-------|-------|--------|
 | `RunJobCE` (+dockerhub fixture) | 1 | PASS (30 MB import round-trip) |
-| `RunNVGPUJobCE` (+NGC hpc-benchmarks fixture) | 1 | PASS, 3710300 MB/s (ref 3705000) |
+| `RunNVGPUJobCE` (+NGC hpc-benchmarks fixture) | 1 | PASS, 3718394 MB/s (ref 3705000) |
 | `CUDA_MPS_CE` | 1 | PASS |
 | `SSH_CE` | 1 | PASS |
 | `CudaNodeBurnGemmCE` | 1 | 43410 GFlops (ref 42700) |
 | `CudaNodeBurnStreamCE` | 1 | 3731.8 GB/s (ref 3700) |
-| `PyTorchDdpCeNv %num_nodes=1` | 1 | 6320 samples/s (ref 3920) |
-| `TorchHammerCEMultiGPU` | 1 | 762359 GFLOP/s |
-| `OMB_MPICH_CE` | 2 | 21630 MB/s |
-| `OMB_OMPI_CE` | 2 | 22282 MB/s |
-| `NCCLTestsCE %all_reduce` | 2 | 154.2 GB/s |
-| `NCCLTestsCE %sendrecv` | 2 | 23.53 GB/s |
-| `PyTorchNCCLAllReduce %num_nodes=2` | 2 | 162.14 GB/s |
+| `PyTorchDdpCeNv %num_nodes=1` | 1 | 6294 samples/s (ref 3920) |
+| `TorchHammerCEMultiGPU` | 1 | 761172 GFLOP/s |
+| `OMB_MPICH_CE` | 2 | 21529 MB/s (ref 24000, -15% floor) |
+| `OMB_OMPI_CE` | 2 | 21893 MB/s (ref 24000, -15% floor) |
+| `NCCLTestsCE %all_reduce` | 2 | 152.4 GB/s (ref 150 +-10%) |
+| `NCCLTestsCE %sendrecv` | 2 | 23.05 GB/s (ref 24 +-5%) |
+| `PyTorchNCCLAllReduce %num_nodes=2` | 2 | 160.78 GB/s |
 | `PyFR_CE` | 2 | 20.0 s (lys reference) |
-| `SphExa_CE` | 2 | 15.70 s |
+| `SphExa_CE` | 2 | 7.03 s elapsed (no perf ref for elapsed; sec_per_step 0.70 vs ref 1.7), 15.70 s in the earlier run |
