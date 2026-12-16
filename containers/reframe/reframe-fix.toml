@@ -1,0 +1,14 @@
+# reframe-fix.toml - the lys driver EDF (W1 SCRATCH fix).
+#
+# TEMPLATE: the SCRATCH value below is a placeholder that test-on-lys.sh
+# fills with the remote user's scratch path (REMOTE_SCRATCH/REMOTE_USER)
+# before uploading. Do NOT commit a filled copy.
+image = "${SCRATCH}/reframe/ce-images/reframe-release.sqsh"
+mounts = [
+    "${SCRATCH}/reframe:${SCRATCH}/reframe",
+    "${SCRATCH}/reframe/.reframe:${HOME}/.reframe"
+]
+workdir = "${SCRATCH}/reframe"
+
+[env]
+SCRATCH = "__USER_SCRATCH__"

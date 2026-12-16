@@ -21,3 +21,7 @@ stage/
 
 # uv
 uv.lock
+
+# lys FirecREST runner: filled EDF written next to the template by
+# test-on-lys.sh (never commit a filled copy)
+containers/reframe/reframe-fix.new.toml
