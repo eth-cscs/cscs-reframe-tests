@@ -50,11 +50,15 @@ class ContainerEngineMixin(rfm.RegressionTestPlugin):
 
     @run_before('run')
     def create_env_file(self):
+        # Resolve the paths as the executing job will see them: under the
+        # firecrest-slurm scheduler the job runs on the remote system, so
+        # stage-derived paths must be rebased (no-op otherwise).
+        stagedir = resolve_stage_path(self.stagedir)
         mounts = ',\n'.join(f'"{m}"' for m in self.container_mounts)
         toml_lines = [
             f'image = "{self.container_image}"',
             f'mounts = [',
-            f'"{self.stagedir}:/rfm_workdir",',
+            f'"{stagedir}:/rfm_workdir",',
             mounts,
             f']',
         ]
@@ -76,7 +80,40 @@ class ContainerEngineMixin(rfm.RegressionTestPlugin):
 
     @run_before('run')
     def set_container_engine_env_launcher_options(self):
-        self.job.launcher.options += [f'--{self.spank_option}={self.env_file}']
+        env_file = resolve_stage_path(self.env_file)
+        self.job.launcher.options += [
+            f'--{self.spank_option}={env_file}'
+        ]
+
+
+def f7t_remote_stage():
+    """True when reframe runs off-system under the firecrest-slurm scheduler."""
+    return os.environ.get('CSCS_RFM_FIRECREST_REMOTE_STAGE') == '1'
+
+
+def resolve_stage_path(local_path):
+    """Resolve a stage path as the executing job will see it.
+
+    Under the firecrest-slurm scheduler the job script executes on the
+    remote system, so any stagedir-derived path embedded in the job
+    script or EDF must point at the remote stage directory.  This is a
+    no-op unless the scheduler signalled CSCS_RFM_FIRECREST_REMOTE_STAGE.
+    """
+    if not f7t_remote_stage():
+        return local_path
+    import reframe.core.runtime as rt
+    basedir = os.environ.get('FIRECREST_BASEDIR')
+    if not basedir:
+        raise RuntimeError(
+            'CSCS_RFM_FIRECREST_REMOTE_STAGE is set but FIRECREST_BASEDIR '
+            'is not; cannot resolve remote stage paths')
+    rel = os.path.relpath(local_path, rt.runtime().stage_prefix)
+    if rel == '..' or rel.startswith('../'):
+        raise RuntimeError(
+            f'{local_path!r} is not under the stage prefix '
+            f'{rt.runtime().stage_prefix!r}; cannot rebase to the remote '
+            'stage directory')
+    return os.path.join(basedir, rel)
 
 
 class ContainerEngineCPEMixin(rfm.RegressionTestPlugin):
