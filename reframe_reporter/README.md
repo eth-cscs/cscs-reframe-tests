@@ -185,6 +185,20 @@ Each snapshot set contains:
 
 The static copies previously stored under `reframe_reporter/snapshots/` have been removed; consult the snapshots repository for up-to-date results.
 
+Every matrix run also writes a self-contained HTML view next to the Markdown
+report (same stem, `.html` suffix). The page embeds the matrix data and needs
+no server or network access: open it from disk, or publish it as-is on GitHub
+Pages (the nightly pipeline publishes it as `index.html`). It lets you pick the
+clusters to display (individually or by platform / micro-architecture preset),
+toggle the production and maintenance columns, expand parameter variants, and
+see each test's description, tags and maintainers.
+
+The system metadata used for the presets (`reframe_reporter/systems_meta.py`)
+is a small hand-maintained table seeded from
+[docs.cscs.ch/clusters](https://docs.cscs.ch/clusters) (platforms) and
+[docs.cscs.ch/alps/hardware](https://docs.cscs.ch/alps/hardware)
+(micro-architectures); update it when a vCluster changes.
+
 ## Generating Coverage Reports Manually
 
 The reporter can also be run manually on any vcluster; `--describe` only lists

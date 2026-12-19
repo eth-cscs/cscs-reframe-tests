@@ -1,11 +1,10 @@
 import datetime
-import re
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import List, Dict, Any, Tuple
-from collections import defaultdict
 from urllib.parse import quote
 
+from .matrix import build_matrix
 from .utils import StringUtils
 
 class ReportGenerator(ABC):
@@ -127,108 +126,26 @@ class MatrixModeRenderer(ReportGenerator):
         targets = context.get("targets", [])
         if not targets:
             return
-            
-        labels = []
-        for t in targets:
-            label = t.split(':')[0] if ':' in t else t
-            labels.append(label)
 
-        target_keys = labels
+        matrix = build_matrix(data, targets)
+        labels = matrix["labels"]
+        target_counts = matrix["counts"]["visible"]
+        raw_target_counts = matrix["counts"]["raw"]
 
-        grouped_tests = defaultdict(list)
-
-        target_counts = {target_key: 0 for target_key in target_keys}
-        raw_target_counts = {target_key: 0 for target_key in target_keys}
-
-        raw_seen = set()
-
-        existence_lookup = {}
-        unique_tests = {}
-
-        for test in data:
-            display_name = test.get("display_name", "Unknown")
-            file_path = test.get("file", "")
-            target = test.get("target", "")
-            
-            target_key = target.split(':')[0] if ':' in target else target
-        
-            key = (display_name, file_path, target_key)
-            existence_lookup[key] = True
-            
-            raw_key = (display_name, file_path, target_key)
-            if raw_key not in raw_seen:
-                raw_seen.add(raw_key)
-                if target_key in raw_target_counts:
-                    raw_target_counts[target_key] += 1
-
-            if (display_name, file_path) not in unique_tests:
-                unique_tests[(display_name, file_path)] = test
-
-        for test in unique_tests.values():
-            file_path_str = test.get("file", "")
-            group_key = "other"
-            
-            # Extract the actual system name for path logic (the part after ':')
-            target_entry = test.get("target", "")
-            exec_system = target_entry.split(':')[1] if ':' in target_entry else target_entry
-
-            rel_path = None
-            if "/checks/" in file_path_str:
-                rel_path = "checks/" + file_path_str.split("/checks/")[-1]
-            elif "checks/" in file_path_str:
-                rel_path = "checks/" + file_path_str.split("checks/")[-1]
-
-            if rel_path:
-                parts = rel_path.split("/")
-                if len(parts) >= 2 and parts[0] == "checks":
-                    folders = parts[1:-1]
-                    if folders:
-                        group_key = "/".join(folders)
-
-            grouped_tests[group_key].append(test) 
-
-        # Build grouped structure using SAME logic as single-system
-        sorted_groups = {}
-
-        for category, tests_list in grouped_tests.items():
-            groups = defaultdict(list)
-
-            for test in tests_list:
-                display_name = test.get("display_name", "")
-
-                # SAME base extraction
-                base = re.sub(r"\s*%.*?(?=\s%|$)", "", display_name).strip()
-                base = base.replace("CPE_", "").replace("Uenv_", "")
-
-                if not base:
-                    base = display_name
-
-                # category is already handled by the outer loop
-                groups[base].append(test)
-
-            sorted_groups[category] = groups
-
-        for group in sorted(sorted_groups.keys()):
-            if group == "other" and not grouped_tests[group]:
+        for group in matrix["groups"]:
+            if group["name"] == "other" and not group["rows"]:
                 continue
 
-            base_groups = sorted_groups[group]
+            content.append(f"### {group['name']}")
+            content.append("")
 
-            content.append(f"### {group}")
-            content.append("") 
-            
             header = ["Test name"] + labels
             sep_str = "|" + ("-----------|" * len(header))
             content.append("| " + " | ".join(header) + " |")
             content.append(sep_str)
 
-            for base_name in sorted(base_groups.keys()):
-                variants = base_groups[base_name]
-
-                # representative test
-                test = variants[0]
-
-                file_path = test.get("file", "")
+            for row in group["rows"]:
+                file_path = row["file"]
 
                 rel_link = file_path
                 if "/checks/" in file_path:
@@ -236,8 +153,7 @@ class MatrixModeRenderer(ReportGenerator):
                 elif "checks/" in file_path:
                     rel_link = "../" + file_path.replace("checks/", "", 1)
 
-                # proper markdown link again
-                test_link_text = self.normalize_table_string(base_name)
+                test_link_text = self.normalize_table_string(row["name"])
 
                 if rel_link:
                     href = quote(rel_link, safe="/._-")
@@ -246,13 +162,8 @@ class MatrixModeRenderer(ReportGenerator):
                     formatted_name = test_link_text
 
                 # cleaner collapsible block
-                if len(variants) > 1:
-                    all_params = []
-                    for v in variants:
-                        dn = v.get("display_name", "")
-                        all_params.extend(re.findall(r"%.*?(?=\s%|$)", dn))
-
-                    unique_params = sorted(set(all_params))
+                if len(row["variants"]) > 1:
+                    unique_params = row["params"]
 
                     if unique_params:
                         details = "".join(
@@ -262,25 +173,14 @@ class MatrixModeRenderer(ReportGenerator):
 
                         formatted_name += (
                             f"<br><details>"
-                            f"<summary>🔽 {len(variants)} variants</summary>"
+                            f"<summary>🔽 {len(row['variants'])} variants</summary>"
                             f"{details}</details>"
                         )
 
                 row_cells = [formatted_name]
-
-                for target_key in target_keys:
-                    exists = any(
-                        existence_lookup.get(
-                            (v.get("display_name", ""), v.get("file", ""), target_key),
-                            False
-                        )
-                        for v in variants
-                    )
-
-                    if exists:
-                        target_counts[target_key] += 1
-
-                    row_cells.append("✅" if exists else "❌")
+                present = set(row["targets"])
+                for target_key in labels:
+                    row_cells.append("✅" if target_key in present else "❌")
 
                 content.append("| " + " | ".join(row_cells) + " |")
 
@@ -297,12 +197,12 @@ class MatrixModeRenderer(ReportGenerator):
             content.append(summary_sep)
 
             grouped_row = ["TOTAL (visible grouped rows)"] + [
-                str(target_counts[target_key]) for target_key in target_keys
+                str(target_counts[target_key]) for target_key in labels
             ]
             content.append("| " + " | ".join(grouped_row) + " |")
 
             raw_row = ["TOTAL (raw ReFrame-selected tests)"] + [
-                str(raw_target_counts[target_key]) for target_key in target_keys
+                str(raw_target_counts[target_key]) for target_key in labels
             ]
             content.append("| " + " | ".join(raw_row) + " |")
 

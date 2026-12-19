@@ -6,6 +6,7 @@ from .models import ReFrameReporterConfig
 from .builder import CommandBuilder
 from .executor import ReFrameReporterExecutor
 from .renderers import MatrixModeRenderer
+from .html_renderer import HtmlMatrixRenderer
 
 class ReportOrchestrator:
     def __init__(self, config: ReFrameReporterConfig, explicit_filename: bool = False):
@@ -23,6 +24,7 @@ class ReportOrchestrator:
         self.builder = CommandBuilder(config)
         self.executor = ReFrameReporterExecutor()
         self.matrix_renderer = MatrixModeRenderer()
+        self.html_renderer = HtmlMatrixRenderer()
         self.explicit_filename = explicit_filename
 
     def _get_target_dir(self) -> Path:
@@ -117,9 +119,11 @@ class ReportOrchestrator:
             "mode": "",
             "tag": "",
             "targets": processed_targets_ordered if processed_targets_ordered else targets,
-            "any_failures": any_failures
+            "any_failures": any_failures,
+            "source_revision": os.environ.get("CSCS_RFM_SOURCE_REVISION", "")
         }
         self.matrix_renderer.generate(all_results, output_path, context)
+        self._write_html(all_results, output_path, context)
         return output_path
 
     def run_matrix_tag_mode(self, targets: List[str], extra_args: List[str]) -> Path:
@@ -178,10 +182,22 @@ class ReportOrchestrator:
             "mode": "",
             "tag": "",
             "targets": processed_targets_ordered if processed_targets_ordered else targets,
-            "any_failures": any_failures
+            "any_failures": any_failures,
+            "source_revision": os.environ.get("CSCS_RFM_SOURCE_REVISION", "")
         }
         self.matrix_renderer.generate(all_results, output_path, context)
+        self._write_html(all_results, output_path, context)
         return output_path
+
+    def _write_html(self, all_results: List[Dict[str, Any]], output_path: Path,
+                    context: Dict[str, Any]) -> Path:
+        """Write the self-contained HTML sibling of the Markdown matrix."""
+        html_path = output_path.with_suffix(".html")
+        try:
+            self.html_renderer.generate(all_results, html_path, context)
+        except Exception as e:
+            print(f"WARNING: failed to write HTML matrix {html_path}: {e}")
+        return html_path
 
     def _report_failure(self, context_label: str, cmd: List[str], result: Any) -> None:
         """Detailed error reporting for failed ReFrame executions."""

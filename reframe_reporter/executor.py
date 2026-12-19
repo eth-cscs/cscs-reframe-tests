@@ -89,7 +89,9 @@ class ReFrameReporterExecutor:
                     "display_name": item.get("display_name", ""),
                     "hashcode": item.get("hashcode", ""),
                     "file": item.get("@file", item.get("file", "")),
-                    "description": item.get("descr", item.get("inheritDoc", item.get("description", "")))
+                    "description": item.get("descr", item.get("inheritDoc", item.get("description", ""))),
+                    "tags": list(item.get("tags") or []),
+                    "maintainers": list(item.get("maintainers") or []),
                 }
                 items.append(parsed_item)
             return items
