@@ -241,6 +241,10 @@ tfoot tr.legend-row td {
         '" target="_blank" rel="noopener">' +
         esc(payload.source_revision.slice(0, 12)) + '</a>');
     }
+    if (payload.uenv_page) {
+      parts.push('<a href="' + esc(payload.uenv_page) +
+        '\">uenv coverage &rarr;</a>');
+    }
     var rows = payload.groups.reduce(function (n, g) {
       return n + g.rows.length;
     }, 0);
@@ -926,6 +930,7 @@ class HtmlMatrixRenderer(ReportGenerator):
             "groups": groups_payload,
             "counts": matrix["counts"],
             "results": results,
+            "uenv_page": context.get("uenv_page") or "",
         }
 
     @staticmethod

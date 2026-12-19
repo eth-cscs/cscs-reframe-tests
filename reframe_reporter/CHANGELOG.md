@@ -7,18 +7,14 @@ All notable changes to `reframe_reporter` are documented here.
 ## [1.5.3] - 2026-12-18
 
 ### Added
-- Self-contained HTML coverage matrix written next to the Markdown report
-  (same stem, `.html`): cluster checkboxes, platform / micro-architecture
-  presets, per-system column groups with `prod`/`maint` sub-columns, and a
-  mode toggle (both / production only / maintenance only). The page embeds
-  the data as JSON and makes no network requests, so it can be opened from
-  disk or served straight from GitHub Pages.
-- `reframe_reporter/systems_meta.py`: hand-maintained platform and uarch
-  metadata per vCluster (seeded from docs.cscs.ch) used for the presets.
-- Shared `reframe_reporter/matrix.py` data builder consumed by both the
-  Markdown and HTML renderers, so the two views cannot drift.
-- The reporter now keeps `tags` and `maintainers` from `reframe --describe`
-  in its internal schema (they were dropped) and shows them in the HTML view.
+- Self-contained HTML coverage matrix written next to the Markdown report (same stem, `.html`): cluster checkboxes, platform / micro-architecture presets, per-system column groups with `prod`/`maint` sub-columns, a mode toggle (both / production only / maintenance only), per-section collapse, and a legend pinned in the table footer. The page embeds the data as JSON and makes no network requests, so it can be opened from disk or served straight from GitHub Pages.
+- Latest-run outcomes in the HTML view: each eligible cell can be coloured by the outcome of the most recent ReFrame run (pass / fail / xfail / skip, worst outcome wins). The outcomes come from the per-cluster `latest.json` run reports (`--results-root`, repeatable; `CSCS_RFM_RESULTS_ROOTS` colon-separated); without a results root the page stays in eligibility-only mode. Collection never fails the run.
+- `reframe_reporter/results.py`: `latest.json` reader and `fetch_results()`; a target without a report is left out rather than guessed.
+- `reframe_reporter/systems_meta.py`: hand-maintained platform / uarch / tag metadata per vCluster (seeded from docs.cscs.ch) used for the presets and the TDS grouping.
+- TDS clusters sit beside the production cluster they validate, with the OpenCHAMI clones (`turnen`, `pfaffen`) placed right after their original (`starlex`, `pilatus`) for side-by-side comparison. The `include TDS` shortcut adds only the TDS serving the selected platform (so HPC Platform shows `starlex`, `pilatus`, `turnen`, `pfaffen`; `starlex`, the generic GPU TDS, also follows MLP and CWP).
+- Shared `reframe_reporter/matrix.py` data builder consumed by both the Markdown and HTML renderers, so the two views cannot drift.
+- The reporter now keeps `tags` and `maintainers` from `reframe --describe` in its internal schema (they were dropped) and shows them in the HTML view.
+- `CSCS_RFM_SOURCE_REVISION` (optional) pins the per-test source links and the page header to a commit instead of the current branch.
 
 ## [1.5.2] - 2026-12-16
 

@@ -7,6 +7,9 @@ from .builder import CommandBuilder
 from .executor import ReFrameReporterExecutor
 from .renderers import MatrixModeRenderer
 from .html_renderer import HtmlMatrixRenderer
+from .uenv_renderer import HtmlUenvRenderer
+from . import results as results_mod
+from . import uenv_coverage as uenv_cov_mod
 
 class ReportOrchestrator:
     def __init__(self, config: ReFrameReporterConfig, explicit_filename: bool = False):
@@ -25,6 +28,7 @@ class ReportOrchestrator:
         self.executor = ReFrameReporterExecutor()
         self.matrix_renderer = MatrixModeRenderer()
         self.html_renderer = HtmlMatrixRenderer()
+        self.uenv_renderer = HtmlUenvRenderer()
         self.explicit_filename = explicit_filename
 
     def _get_target_dir(self) -> Path:
@@ -122,7 +126,12 @@ class ReportOrchestrator:
             "any_failures": any_failures,
             "source_revision": os.environ.get("CSCS_RFM_SOURCE_REVISION", "")
         }
+        context = self._results_context(context)
         self.matrix_renderer.generate(all_results, output_path, context)
+        uenv_path = self._write_uenv_html(output_path,
+                                          context)
+        if uenv_path is not None:
+            context = dict(context, uenv_page=uenv_path.name)
         self._write_html(all_results, output_path, context)
         return output_path
 
@@ -185,9 +194,34 @@ class ReportOrchestrator:
             "any_failures": any_failures,
             "source_revision": os.environ.get("CSCS_RFM_SOURCE_REVISION", "")
         }
+        context = self._results_context(context)
         self.matrix_renderer.generate(all_results, output_path, context)
+        uenv_path = self._write_uenv_html(output_path,
+                                          context)
+        if uenv_path is not None:
+            context = dict(context, uenv_page=uenv_path.name)
         self._write_html(all_results, output_path, context)
         return output_path
+
+    def _results_context(self, context: Dict[str, Any]) -> Dict[str, Any]:
+        """Add the latest-run outcomes to a render context, when enabled.
+
+        Results are collected only when at least one results root is
+        configured (``--results-root`` or ``CSCS_RFM_RESULTS_ROOTS``).
+        Collection never raises: a missing or unreadable root simply leaves
+        the matrix in eligibility-only mode.
+        """
+        roots = list(getattr(self.config, "results_roots", None) or [])
+        if not roots:
+            return context
+        targets = context.get("targets", [])
+        results = results_mod.fetch_results(targets, results_root=roots)
+        if results:
+            context = dict(context)
+            context["results"] = results
+            print(f"[INFO] Collected latest-run results for "
+                  f"{len(results)}/{len(targets)} targets")
+        return context
 
     def _write_html(self, all_results: List[Dict[str, Any]], output_path: Path,
                     context: Dict[str, Any]) -> Path:
@@ -198,6 +232,32 @@ class ReportOrchestrator:
         except Exception as e:
             print(f"WARNING: failed to write HTML matrix {html_path}: {e}")
         return html_path
+
+
+
+    def _write_uenv_html(self, output_path: Path, context: Dict[str, Any]):
+        """Write the uenv coverage page next to the matrix (best effort).
+
+        Returns the path when the page was written, None when there was no
+        uenv data (no results root, no report, or no registry image).
+        """
+        uenv_path = output_path.parent / "uenv.html"
+        roots = list(getattr(self.config, "results_roots", None) or [])
+        if not roots:
+            return None
+        try:
+            coverage = uenv_cov_mod.collect(context.get("targets", []),
+                                            roots)
+            if not coverage.get("systems"):
+                return None
+            ctx = dict(context)
+            ctx["matrix_page"] = output_path.with_suffix(".html").name
+            self.uenv_renderer.generate(coverage, uenv_path, ctx)
+            print(f"[INFO] Wrote uenv coverage view: {uenv_path}")
+            return uenv_path
+        except Exception as e:
+            print(f"WARNING: failed to write uenv coverage {uenv_path}: {e}")
+            return None
 
     def _report_failure(self, context_label: str, cmd: List[str], result: Any) -> None:
         """Detailed error reporting for failed ReFrame executions."""
