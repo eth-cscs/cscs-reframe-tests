@@ -21,8 +21,8 @@ Before using the ReFrame Test Reporter, ensure the following are available:
 
 - **Python 3.9+** — required for type hint syntax used throughout the codebase.
 - **ReFrame** — must be installed and accessible in `PATH`. The reporter runs `reframe --describe` as a subprocess.
-- **uenv CLI** — required for `generate_uenv_image_inventory.py` to query available UENV images on Alps vClusters.
-- **Access to CSCS vClusters** — needed for uenv inventory generation and for running ReFrame with system configurations.
+- **uenv CLI** — required to query the uenv image registry on Alps vClusters.
+- **Access to CSCS vClusters** — needed for uenv registry queries and for running ReFrame with system configurations.
 
 ---
 
@@ -31,13 +31,12 @@ Before using the ReFrame Test Reporter, ensure the following are available:
 The reporter follows a multi-stage pipeline to transform raw ReFrame metadata and uenv environment information into a structured compliance matrix.
 
 #### 1. Input Phase (Configuration)
-* **CLI Arguments**: The user provides parameters such as `--matrix-mode` (defining targets), `--uenv-recipes-dir`, and `--uenv-image-inventory`.
+* **CLI Arguments**: The user provides parameters such as `--matrix-mode` (defining targets) and `--uenv-recipes-dir`.
 * **Command Construction**: `CommandBuilder` parses these arguments and prepares the ReFrame command structure.
 
 #### 2. Enrichment Phase (Environment Injection)
 * **uenv Integration**: Before execution, the `Orchestrator` injects uenv paths into the subprocess environment:
     * `CSCS_RFM_UENV_RECIPES_DIR` $\leftarrow$ `--uenv-recipes-dir` (ingests `reframe.yaml` data from the uenv recipes directory)
-    * `CSCS_RFM_UENV_IMAGE_INVENTORY` $\leftarrow$ `--uenv-image-inventory` (ingests output from `uenv image ls --json`)
 * This ensures that ReFrame's `--describe` output is contextually aware of the available software recipes.
 
 #### 3. Execution & Extraction Phase (ReFrame)
@@ -57,7 +56,7 @@ graph TD
     subgraph "Input Phase"
         A[CLI Arguments<br/>--matrix-mode, --uenv-*] --> O[ReportOrchestrator]
         O --> B(CommandBuilder)
-        C[uenv Recipes & Inventory] -.->|Injects Env Vars| B
+        C[uenv Recipes] -.->|Injects Env Vars| B
     end
 
     subgraph "Execution Phase (ReFrame)"
@@ -88,7 +87,6 @@ reframe_reporter/
 ├── executor.py                         # Subprocess layer featuring bracket-isolation logic to pull clean JSON from noisy logs.
 ├── renderers.py                        # Strategy-pattern generators translating parsed datasets into final Markdown tables.
 ├── utils.py                            # Reusable, robust string sanitizers and Markdown-safe formatting helpers.
-├── generate_uenv_image_inventory.py    # Standalone script to query uenv CLI and produce per-system or merged JSON inventories.
 ├── CHANGELOG.md                        # Version history.
 └── README.md                           # This file.
 ```
@@ -123,18 +121,16 @@ python3 run_report.py \
 ```
 
 ### 3. Metadata Ingestion with User Environments (uenv)
-Perform uenv-aware test listing using a previously generated uenv image inventory.
+Perform uenv-aware test listing by letting the reporter query the uenv image registry live for each target system:
 
 ```bash
 python3 run_report.py \
   --matrix-mode "daint-maint:daint:maintenance,daint-prod:daint:production" \
   --uenv-recipes-dir alps-uenv/recipes \
-  --uenv-image-inventory alps-uenv/inventory.json \
   -C cscs-reframe-tests/config/cscs.py
 ```
 * **Requirements** 
-  * Creation of a uenv inventory (list of available uenvs on each vCluster)
-    * See instructions below for generating uenv inventories
+  * Access to a vcluster with the `uenv` CLI (registry queries run per target system)
   * uenv recipes (from [alps-uenv](https://github.com/eth-cscs/alps-uenv))
 ---
 
@@ -148,7 +144,6 @@ python3 run_report.py \
 | `-f`, `--filename` | `str` | Custom base string for the output report (Defaults to `eligible_tests.md`). |
 | `-o`, `--output_dir` | `path` | Override path for outputs (Defaults to the current working directory). |
 | `--uenv-recipes-dir`| `path` | Repository containing the `reframe.yaml` files. |
-| `--uenv-image-inventory`| `path`| Path to the JSON file containing the inventory of uenvs. |
 | `--matrix-mode` | `str` | Comma-separated list map for system testing targets (`label:system:mode`). |
 | `--matrix-tag` | `str` | Comma-separated list for tag-based coverage matrix (`label:system:tag`). Mutually exclusive with `--matrix-mode`. |
 | `-v`, `--verbose` | *Flag* | Enables verbose logging output. |
@@ -157,20 +152,16 @@ python3 run_report.py \
 
 ## UENV Integration Details
 
-The reporter enriches ReFrame test listings by integrating with the UENV (User Environment) system through three environment variables consumed by `config/utilities/uenv.py`:
+The reporter enriches ReFrame test listings by integrating with the UENV (User Environment) system through two environment variables consumed by `config/utilities/uenv.py`:
 
 | Environment Variable | Source | Purpose |
 | :--- | :--- | :--- |
 | `CSCS_RFM_UENV_RECIPES_DIR` | `--uenv-recipes-dir` | Path to `alps-uenv/recipes` containing `extra/reframe.yaml` metadata files. |
-| `CSCS_RFM_UENV_IMAGE_INVENTORY` | `--uenv-image-inventory` | Path to a pre-generated JSON inventory (from `generate_uenv_image_inventory.py`). |
 | `CSCS_RFM_UENV_TARGET_SYSTEMS` | Inferred from `--matrix-mode` | Comma-separated systems for per-system `uenv image find --json @<system>` queries. |
 
 ### How it works
 
-1. **`_load_uenv_image_inventory(path)`** — Loads the UENV image inventory from either:
-   - A pre-generated JSON file (set via `CSCS_RFM_UENV_IMAGE_INVENTORY`).
-   - Direct CLI queries (`uenv image find --json @<system>`) per target system when `CSCS_RFM_UENV_TARGET_SYSTEMS` is set. Results are merged with deduplication.
-   - Falls back to `uenv image find --json` with no system filter (or `@$CLUSTER_NAME`).
+1. **`_query_uenv_image_inventory()`** — Queries the uenv CLI for the image inventory: per target system via `uenv image find --json @<system>` when `CSCS_RFM_UENV_TARGET_SYSTEMS` is set (results merged with deduplication), otherwise a single unfiltered query (or `@$CLUSTER_NAME`).
 
 2. **`_recipe_target_systems(recipe_root, recipe_dir_path, inventory_records)`** — Matches a recipe (by name/version/uarch) against inventory records to determine which systems it is available on.
 
@@ -199,14 +190,6 @@ The static copies previously stored under `reframe_reporter/snapshots/` have bee
 The reporter can also be run manually on any vcluster; `--describe` only lists
 tests and submits no Slurm jobs.
 
-### Prerequisite: Generate a UENV image inventory for the target systems
-
-```bash
-python3 ./cscs-reframe-tests/reframe_reporter/generate_uenv_image_inventory.py \
---output-dir ./uenv-inventories \
---system daint,eiger,santis,clariden,starlex,pilatus
-```
-
 ### Single-System Report (Daint)
 
 ```bash
@@ -214,7 +197,6 @@ python3 cscs-reframe-tests/reframe_reporter/run_report.py \
 --matrix-mode "daint-prod:daint:production" \
 -C cscs-reframe-tests/config/cscs.py -c cscs-reframe-tests/checks \
 -R --uenv-recipes-dir alps-uenv/recipes \
---uenv-image-inventory ./uenv-inventories/uenv_image_inventory_daint.json \
 -o ./coverage_reports \
 -f eligible_tests_matrix_mode-daint-production.md
 ```

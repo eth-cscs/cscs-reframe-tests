@@ -14,7 +14,6 @@ def mock_config(tmp_path):
     config.filename = "default_report.md"
     config.recursive = False
     config.uenv_recipes_dir = None
-    config.uenv_image_inventory = None
     config.uenv_env = {}
     return config
 
