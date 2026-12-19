@@ -1,4 +1,5 @@
 import argparse
+import os
 from pathlib import Path
 from typing import Tuple
 from .models import ReFrameReporterConfig
@@ -14,21 +15,27 @@ def parse_args() -> Tuple[ReFrameReporterConfig, argparse.Namespace]:
     parser.add_argument("-R", "--recursive", action="store_true", help="Recursive mode")
     parser.add_argument("-f", "--filename", default=None, help="Output filename. If not provided, defaults to 'eligible_tests.md'. If provided, the filename is used as-is without automatic suffix modification.")
     parser.add_argument("-o", "--output_dir", type=str, help="Output directory for the report")
-    parser.add_argument("--uenv-image-inventory", type=str, help="Path to UHM image inventory JSON")
     parser.add_argument("--matrix-mode", type=str, help="Comma-separated matrix entries: label:system:mode,label2:system2:mode")
     parser.add_argument("--matrix-tag", type=str, help="Comma-separated matrix entries: label:system:tag,label2:system2:tag2")
+    parser.add_argument("--results-root", action="append", default=None, metavar="DIR",
+                        help="Scratch root holding <system>/<prod|maint>/latest.json run reports; repeatable. Defaults to the colon-separated CSCS_RFM_RESULTS_ROOTS environment variable when unset. Enables the latest-run outcomes in the HTML matrix.")
     parser.add_argument("-v", "--verbose", action="store_true", help="Verbose mode")
     parser.add_argument("extra", nargs=argparse.REMAINDER, help="Extra args passed to ReFrame after '--'")
 
     args = parser.parse_args()
+
+    results_roots = args.results_root
+    if not results_roots:
+        env_roots = os.environ.get("CSCS_RFM_RESULTS_ROOTS", "")
+        results_roots = [p for p in env_roots.split(os.pathsep) if p]
 
     # Build config from parsed arguments
     config = ReFrameReporterConfig(
         config_files=[Path(c) for c in args.checks],
         recursive=args.recursive,
         uenv_recipes_dir=Path(args.uenv_recipes_dir) if args.uenv_recipes_dir else None,
-        uenv_image_inventory=Path(args.uenv_image_inventory) if args.uenv_image_inventory else None,
-        output_dir=Path(args.output_dir) if args.output_dir else Path.cwd()
+        output_dir=Path(args.output_dir) if args.output_dir else Path.cwd(),
+        results_roots=results_roots,
     )
 
     # Handle filename: None means not provided, so use default

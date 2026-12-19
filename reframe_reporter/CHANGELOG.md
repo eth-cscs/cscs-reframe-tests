@@ -4,6 +4,33 @@ All notable changes to `reframe_reporter` are documented here.
 
 ---
 
+## [1.5.3] - 2026-12-18
+
+### Added
+- Self-contained HTML coverage matrix written next to the Markdown report (same stem, `.html`): cluster checkboxes, platform / micro-architecture presets, per-system column groups with `prod`/`maint` sub-columns, a mode toggle (both / production only / maintenance only), per-section collapse, and a legend pinned in the table footer. The page embeds the data as JSON and makes no network requests, so it can be opened from disk or served straight from GitHub Pages.
+- Latest-run outcomes in the HTML view: each eligible cell can be coloured by the outcome of the most recent ReFrame run (pass / fail / xfail / skip, worst outcome wins). The outcomes come from the per-cluster `latest.json` run reports (`--results-root`, repeatable; `CSCS_RFM_RESULTS_ROOTS` colon-separated); without a results root the page stays in eligibility-only mode. Collection never fails the run.
+- `reframe_reporter/results.py`: `latest.json` reader and `fetch_results()`; a target without a report is left out rather than guessed.
+- `reframe_reporter/systems_meta.py`: hand-maintained platform / uarch / tag metadata per vCluster (seeded from docs.cscs.ch) used for the presets and the TDS grouping.
+- TDS clusters sit beside the production cluster they validate, with the OpenCHAMI clones (`turnen`, `pfaffen`) placed right after their original (`starlex`, `pilatus`) for side-by-side comparison. The `include TDS` shortcut adds only the TDS serving the selected platform (so HPC Platform shows `starlex`, `pilatus`, `turnen`, `pfaffen`; `starlex`, the generic GPU TDS, also follows MLP and CWP).
+- Shared `reframe_reporter/matrix.py` data builder consumed by both the Markdown and HTML renderers, so the two views cannot drift.
+- The reporter now keeps `tags` and `maintainers` from `reframe --describe` in its internal schema (they were dropped) and shows them in the HTML view.
+- `CSCS_RFM_SOURCE_REVISION` (optional) pins the per-test source links and the page header to a commit instead of the current branch.
+
+## [1.5.2] - 2026-12-16
+
+### Changed
+- Coverage matrix snapshots are no longer stored in this repository; they are regenerated nightly by the CSCS validation pipeline and published in [cscs-reframe-bot/reframe-snapshots](https://github.com/cscs-reframe-bot/reframe-snapshots).
+- Removed the stale static snapshot files under `reframe_reporter/snapshots/` (unmodified since July 2026) and rewrote the README to document the live snapshots, including the provenance recorded in their `manifest.json`.
+
+### Removed
+- The pre-generated uenv image inventory option (`--uenv-image-inventory`, the `CSCS_RFM_UENV_IMAGE_INVENTORY` environment variable, and the standalone `generate_uenv_image_inventory.py` script). The reporter now always queries the uenv registry live via `uenv image find --json @<system>` per target system; an A/B comparison on daint (2026-12-16) produced byte-identical matrices apart from the generation timestamp. `config/utilities/uenv.py` correspondingly dropped its inventory-file branch. The snapshot baselines test (`tests/test_snapshot.py`) was removed with the baselines it compared against.
+- Note for anyone still exporting `CSCS_RFM_UENV_IMAGE_INVENTORY`: the variable is now **ignored** — the reporter queries the uenv CLI live regardless, so off-cluster use requires access to a vcluster with the `uenv` CLI.
+
+### Added
+- Unit tests for `_query_uenv_image_inventory()` (`config/utilities/test_uenv_inventory.py`): per-system query merge with deduplication, the fallback query without target systems, and the error paths (CLI failure, invalid JSON, missing `records`). The uenv CLI failure now raises an actionable `ConfigError` naming the CLI instead of an opaque JSON-parse error.
+
+---
+
 ## [1.5.1] - 2026-07-07
 
 ### Fixed
@@ -152,3 +179,4 @@ For more details, see [README.md](README.md).
 ### Design principle
 - Reuse ReFrame’s selection logic instead of reimplementing filtering
 - Retrieve test data using ReFrame's JSON output from --describe
+- `uenv.html`: self-contained uenv coverage page written next to the matrix when `--results-root` is set. Shows the uenv families registered on each vCluster (all of them: exercised first, then the families no test uses) and, per family, the image the nightly run exercised and the tests behind it; summary / grid / detail views, linked both ways with the matrix page. Test cases are attributed to images through ReFrame's environment name, so the attribution needs no extra ReFrame call.
