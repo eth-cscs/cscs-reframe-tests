@@ -182,69 +182,48 @@ When `CSCS_RFM_UENV_RECIPES_DIR` is set, the normal `CSCS_RFM_UENV`-based path i
 
 ## Coverage Matrix Snapshots
 
-* [https://github.com/eth-cscs/cscs-reframe-tests/reframe_reporter/snapshots](./snapshots)
+Live coverage matrices for the CSCS vClusters (production and maintenance modes
+across daint, eiger, santis, clariden, starlex and pilatus) are regenerated nightly by the CSCS validation pipeline and published in the
+[cscs-reframe-bot/reframe-snapshots](https://github.com/cscs-reframe-bot/reframe-snapshots) repository.
 
----
+Each snapshot set contains:
 
-## How to Generate Coverage Reports 
+* the full maintenance + production test coverage matrix
+* the uenv image inventories used to generate it (per system and merged)
+* a `manifest.json` recording the generator cluster, the ReFrame version, and the exact `cscs-reframe-tests` and `alps-uenv` commits the matrix was produced from
 
-### Prerequisite: Generate UENV inventories for the target systems
+The static copies previously stored under `reframe_reporter/snapshots/` have been removed; consult the snapshots repository for up-to-date results.
+
+## Generating Coverage Reports Manually
+
+The reporter can also be run manually on any vcluster; `--describe` only lists
+tests and submits no Slurm jobs.
+
+### Prerequisite: Generate a UENV image inventory for the target systems
 
 ```bash
 python3 ./cscs-reframe-tests/reframe_reporter/generate_uenv_image_inventory.py \
---output-dir  ./cscs-reframe-tests/reframe_reporter/snapshots/uenv-inventories/ \
---system daint,eiger,santis,clariden,starlex
+--output-dir ./uenv-inventories \
+--system daint,eiger,santis,clariden,starlex,pilatus
 ```
-### Single-System Report (Daint)
 
-For a single system, use `--matrix-mode` with one target entry:
+### Single-System Report (Daint)
 
 ```bash
 python3 cscs-reframe-tests/reframe_reporter/run_report.py \
 --matrix-mode "daint-prod:daint:production" \
 -C cscs-reframe-tests/config/cscs.py -c cscs-reframe-tests/checks \
 -R --uenv-recipes-dir alps-uenv/recipes \
---uenv-image-inventory cscs-reframe-tests/reframe_reporter/snapshots/uenv-inventories/uenv_image_inventory_daint.json \
--o cscs-reframe-tests/reframe_reporter/snapshots \
+--uenv-image-inventory ./uenv-inventories/uenv_image_inventory_daint.json \
+-o ./coverage_reports \
 -f eligible_tests_matrix_mode-daint-production.md
 ```
 
-### Mode-based Coverage Matrix for Daint, Eiger, Santis, Clariden & Starlex
+### Full Multi-System Matrix
 
-#### Maintenance 
-
-```bash
-python3 cscs-reframe-tests/reframe_reporter/run_report.py \
---matrix-mode daint-maint:daint:maintenance,eiger-maint:eiger:maintenance,santis-maint:santis:maintenance,clariden-maint:clariden:maintenance,starlex-maint:starlex:maintenance \
--C cscs-reframe-tests/config/cscs.py -c cscs-reframe-tests/checks \
--R --uenv-recipes-dir alps-uenv/recipes \
---uenv-image-inventory cscs-reframe-tests/reframe_reporter/snapshots/uenv-inventories/uenv_image_inventory_daint_eiger_santis_clariden_starlex.json \
--o cscs-reframe-tests/reframe_reporter/snapshots \
--f eligible_tests_matrix_mode-maintenance.md
-```
-
-#### Production 
-```bash
-python3 cscs-reframe-tests/reframe_reporter/run_report.py \
---matrix-mode daint-prod:daint:production,eiger-prod:eiger:production,santis-prod:santis:production,clariden-prod:clariden:production,starlex-prod:starlex:production \
--C cscs-reframe-tests/config/cscs.py -c cscs-reframe-tests/checks \
--R --uenv-recipes-dir alps-uenv/recipes \
---uenv-image-inventory cscs-reframe-tests/reframe_reporter/snapshots/uenv-inventories/uenv_image_inventory_daint_eiger_santis_clariden_starlex.json \
--o cscs-reframe-tests/reframe_reporter/snapshots \
--f eligible_tests_matrix_mode-production.md
-```
-
-#### Maintenance & Production
-
-```bash
-python3 cscs-reframe-tests/reframe_reporter/run_report.py \
---matrix-mode daint-maint:daint:maintenance,daint-prod:daint:production,eiger-maint:eiger:maintenance,eiger-prod:eiger:production,santis-maint:santis:maintenance,santis-prod:santis:production,clariden-maint:clariden:maintenance,clariden-prod:clariden:production,starlex-maint:starlex:maintenance,starlex-prod:starlex:production \
--C cscs-reframe-tests/config/cscs.py -c cscs-reframe-tests/checks \
--R --uenv-recipes-dir alps-uenv/recipes \
---uenv-image-inventory cscs-reframe-tests/reframe_reporter/snapshots/uenv-inventories/uenv_image_inventory_daint_eiger_santis_clariden_starlex.json \
--o cscs-reframe-tests/reframe_reporter/snapshots \
--f eligible_tests_matrix_mode-maintenance-production.md
-```
+Pass all targets in a single `--matrix-mode` invocation; see the
+[snapshots repository](https://github.com/cscs-reframe-bot/reframe-snapshots)
+for the exact target list used by the nightly pipeline.
 
 ## Tag-based Coverage Matrix
 
@@ -253,5 +232,5 @@ python3 cscs-reframe-tests/reframe_reporter/run_report.py \
   --matrix-tag "prod:daint:production,maint:daint:maintenance,node-validator:daint:vs-node-validator" \
   -C cscs-reframe-tests/config/cscs.py \
   -c cscs-reframe-tests/checks \
-  -o reframe_reporter/snapshots
+  -o ./coverage_reports
 ```

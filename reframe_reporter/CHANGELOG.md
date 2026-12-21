@@ -4,6 +4,14 @@ All notable changes to `reframe_reporter` are documented here.
 
 ---
 
+## [1.5.2] - 2026-12-16
+
+### Changed
+- Coverage matrix snapshots are no longer stored in this repository; they are regenerated nightly by the CSCS validation pipeline and published in [cscs-reframe-bot/reframe-snapshots](https://github.com/cscs-reframe-bot/reframe-snapshots).
+- Removed the stale static snapshot files under `reframe_reporter/snapshots/` (unmodified since July 2026) and rewrote the README to document the live snapshots, including the provenance recorded in their `manifest.json`.
+
+---
+
 ## [1.5.1] - 2026-07-07
 
 ### Fixed
@@ -152,3 +160,4 @@ For more details, see [README.md](README.md).
 ### Design principle
 - Reuse ReFrame’s selection logic instead of reimplementing filtering
 - Retrieve test data using ReFrame's JSON output from --describe
+- `uenv.html`: self-contained uenv coverage page written next to the matrix when `--results-root` is set. Shows the uenv families registered on each vCluster (all of them: exercised first, then the families no test uses) and, per family, the image the nightly run exercised and the tests behind it; summary / grid / detail views, linked both ways with the matrix page. Test cases are attributed to images through ReFrame's environment name, so the attribution needs no extra ReFrame call.
