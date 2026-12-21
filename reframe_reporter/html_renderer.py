@@ -147,6 +147,18 @@ tbody td.name a { color: var(--accent); text-decoration: none; }
 tbody td.name a:hover { text-decoration: underline; }
 tbody td.cell { text-align: center; color: var(--yes); font-weight: 600; }
 tbody td.cell.no { color: var(--no); font-weight: 400; opacity: 0.45; }
+tbody td.cell.res-pass { color: var(--yes); }
+tbody td.cell.res-fail { color: var(--no); }
+tbody td.cell.res-xfail { color: #bf8700; }
+tbody td.cell.res-skip { color: var(--muted); font-weight: 400; }
+tbody td.cell.res-abort { color: var(--no); font-weight: 400; }
+tbody td.cell.res-none { color: var(--muted); font-weight: 400; opacity: 0.5; }
+.tags .rtag { font-size: 0.7rem; border: 1px solid var(--border);
+  border-radius: 3px; padding: 0 0.25rem; }
+.tags .rtag.pass { color: var(--yes); border-color: var(--yes); }
+.tags .rtag.fail { color: var(--no); border-color: var(--no); }
+.tags .rtag.xfail { color: #bf8700; border-color: #bf8700; }
+.tags .rtag.skip { color: var(--muted); }
 .variants { margin-top: 0.15rem; color: var(--muted); font-size: 0.9rem; }
 .variants summary { cursor: pointer; }
 .variants ul { margin: 0.2rem 0 0; padding-left: 1.1rem; }
@@ -159,8 +171,26 @@ tbody td.cell.no { color: var(--no); font-weight: 400; opacity: 0.45; }
 .desc { color: var(--muted); font-size: 0.92rem; margin-top: 0.12rem;
         white-space: normal; }
 tfoot th, tfoot td { background: var(--bg-alt); font-weight: 600;
-  position: sticky; bottom: 0; z-index: 3; }
+  position: sticky; z-index: 3; }
+tfoot tr.legend-row td {
+  bottom: 0; background: var(--bg); border-top: 1px solid var(--border);
+  padding: 0.2rem 0.5rem; text-align: left; font-weight: 400;
+}
 .empty { color: var(--muted); padding: 1.2rem 0; }
+.legend {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem;
+  font-size: 0.84rem; color: var(--muted);
+}
+.legend .lbl {
+  font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em;
+}
+.legend .item { display: inline-flex; align-items: center; gap: 0.25rem; }
+.legend .sym { font-weight: 600; font-size: 1rem; }
+.legend .sym.pass { color: var(--yes); }
+.legend .sym.fail { color: var(--no); }
+.legend .sym.xfail { color: #bf8700; }
+.legend .sym.skip, .legend .sym.none { color: var(--muted); }
+.legend .sym.no { color: var(--no); font-weight: 400; opacity: 0.45; }
 </style>
 </head>
 <body>
@@ -185,7 +215,9 @@ tfoot th, tfoot td { background: var(--bg-alt); font-weight: 600;
     selected: {},
     mode: 'all',
     includeTds: false,
-    expanded: {}
+    expanded: {},
+    resultMode: (payload.results && Object.keys(payload.results).length)
+      ? 'results' : 'eligibility'
   };
   systemList.forEach(function (s) { state.selected[s] = true; });
 
@@ -506,7 +538,30 @@ tfoot th, tfoot td { background: var(--bg-alt); font-weight: 600;
       });
       r4.appendChild(b);
     });
+
     c.appendChild(r4);
+
+    // Row 6: result view toggle (eligibility vs latest run outcome)
+    var r5 = el('div', 'row');
+    r5.appendChild(el('span', 'lbl', 'Results'));
+    if (payload.results && Object.keys(payload.results).length) {
+      [['eligibility', 'eligibility only'],
+       ['results', 'show results (last run)']]
+        .forEach(function (pair) {
+          var b = el('button', state.resultMode === pair[0] ? 'active' : null,
+                     pair[1]);
+          b.type = 'button';
+          b.title = 'Switch between eligibility-only and latest-run results';
+          b.addEventListener('click', function () {
+            state.resultMode = pair[0];
+            render();
+          });
+          r5.appendChild(b);
+        });
+    } else {
+      r5.appendChild(el('span', 'plat', 'no result data'));
+    }
+    c.appendChild(r5);
   }
 
   function activeTargets() {
@@ -514,6 +569,16 @@ tfoot th, tfoot td { background: var(--bg-alt); font-weight: 600;
       if (!state.selected[t.system]) { return false; }
       if (state.mode !== 'all' && t.mode !== state.mode) { return false; }
       return true;
+    });
+  }
+
+  var SEVERITY = {fail: 4, abort: 3, skip: 2, xfail: 1, pass: 0};
+
+  function worstKey(counts) {
+    var keys = Object.keys(counts || {}).filter(function (k) { return counts[k]; });
+    if (!keys.length) { return null; }
+    return keys.reduce(function (a, b) {
+      return (SEVERITY[b] || 0) > (SEVERITY[a] || 0) ? b : a;
     });
   }
 
@@ -527,6 +592,10 @@ tfoot th, tfoot td { background: var(--bg-alt); font-weight: 600;
     if (cols.length === 0) {
       root.appendChild(el('div', 'empty',
         'Select at least one cluster to display the matrix.'));
+      var lg0 = el('div', 'legend');
+      lg0.id = 'legend';
+      root.appendChild(lg0);
+      renderLegend();
       return;
     }
 
@@ -676,6 +745,24 @@ tfoot th, tfoot td { background: var(--bg-alt); font-weight: 600;
           }
           cell.title = row.name + ' \\u2014 ' + t.label + ' (' +
             (has[t.label] ? 'eligible' : 'not eligible') + ')';
+
+          if (state.resultMode === 'results' && has[t.label]) {
+            var resFor = (payload.results || {})[t.label] || {rows: {}};
+            var counts = resFor.rows[row.name];
+            if (counts) {
+              var glyph = {pass: '\\u2713', fail: '\\u2717',
+                           xfail: '\\u26a0', skip: '\\u2298',
+                           abort: '\\u2717'}[worstKey(counts)] || '?';
+              cell.textContent = glyph;
+              cell.className = 'cell res-' + worstKey(counts);
+              cell.title += ' \\u2014 latest: ' + worstKey(counts) +
+                ' (' + JSON.stringify(counts) + ')';
+            } else {
+              cell.className = 'cell res-none';
+              cell.textContent = '\\u25cb';
+              cell.title += ' \\u2014 no result yet';
+            }
+          }
           tr.appendChild(cell);
         });
         tbody.appendChild(tr);
@@ -684,7 +771,7 @@ tfoot th, tfoot td { background: var(--bg-alt); font-weight: 600;
     table.appendChild(tbody);
 
     var tfoot = el('tfoot');
-    var ftr = el('tr');
+    var ftr = el('tr', 'total-row');
     var fth = el('th', 'name-col',
       'TOTAL rows eligible per target');
     ftr.appendChild(fth);
@@ -692,9 +779,69 @@ tfoot th, tfoot td { background: var(--bg-alt); font-weight: 600;
       ftr.appendChild(el('td', null, String(totals[t.label])));
     });
     tfoot.appendChild(ftr);
+
+    // legend row, always visible at the very bottom
+    var lgr = el('tr', 'legend-row');
+    var lgd = el('td');
+    lgd.colSpan = orderedCols.length + 1;
+    var lg = el('div', 'legend');
+    lg.id = 'legend';
+    lgd.appendChild(lg);
+    lgr.appendChild(lgd);
+    tfoot.appendChild(lgr);
+
     table.appendChild(tfoot);
 
     root.appendChild(table);
+    renderLegend();
+    stackFooterRows(ftr, lgr);
+  }
+
+  // keep the TOTAL row sitting exactly on top of the legend row, whose
+  // height changes with wrapping
+  function stackFooterRows(totalRow, legendRow) {
+    var apply = function () {
+      var h = legendRow.getBoundingClientRect().height;
+      Array.prototype.forEach.call(totalRow.children, function (c) {
+        c.style.bottom = h + 'px';
+      });
+    };
+    apply();
+    if (!window.__footerResize) {
+      window.__footerResize = true;
+      window.addEventListener('resize', function () {
+        var tr = document.querySelector('tfoot tr.total-row');
+        var lr = document.querySelector('tfoot tr.legend-row');
+        if (tr && lr) { stackFooterRows(tr, lr); }
+      });
+    }
+  }
+
+  function renderLegend() {
+    var el0 = document.getElementById('legend');
+    el0.innerHTML = '';
+    el0.appendChild(el('span', 'lbl', 'Legend'));
+    var items = [
+      ['\u2713', 'pass', 'pass', 'eligible and passing in the latest run'],
+      ['\u2717', 'fail', 'fail', 'eligible but failing or aborted ' +
+        '(worst outcome wins)'],
+      ['\u26a0', 'xfail', 'xfail', 'expected failure'],
+      ['\u2298', 'skip', 'skip', 'skipped'],
+      ['\u25cb', 'none', 'no result yet', 'eligible, no result recorded yet'],
+      ['\u2013', 'no', 'not eligible', 'not eligible for this target'],
+    ];
+    items.forEach(function (it) {
+      var sp = el('span', 'item');
+      sp.appendChild(el('span', 'sym ' + it[1], it[0]));
+      sp.appendChild(el('span', '', it[2]));
+      sp.title = it[3];
+      el0.appendChild(sp);
+    });
+    if (state.resultMode !== 'results') {
+      el0.appendChild(el('span', 'plat',
+        '(switch Results \u2192 show results (last run) to colour by ' +
+        'outcome)'));
+    }
   }
 
   document.getElementById('meta').innerHTML = metaHtml();
@@ -713,6 +860,8 @@ class HtmlMatrixRenderer(ReportGenerator):
                       context: Dict[str, Any]) -> Dict[str, Any]:
         targets = context.get("targets", [])
         matrix = build_matrix(data, targets)
+
+        results = context.get("results") or {}
 
         target_entries = []
         for entry in targets:
@@ -776,6 +925,7 @@ class HtmlMatrixRenderer(ReportGenerator):
             "targets": target_entries,
             "groups": groups_payload,
             "counts": matrix["counts"],
+            "results": results,
         }
 
     @staticmethod
