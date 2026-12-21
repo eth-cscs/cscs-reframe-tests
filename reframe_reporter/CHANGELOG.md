@@ -10,6 +10,13 @@ All notable changes to `reframe_reporter` are documented here.
 - Coverage matrix snapshots are no longer stored in this repository; they are regenerated nightly by the CSCS validation pipeline and published in [cscs-reframe-bot/reframe-snapshots](https://github.com/cscs-reframe-bot/reframe-snapshots).
 - Removed the stale static snapshot files under `reframe_reporter/snapshots/` (unmodified since July 2026) and rewrote the README to document the live snapshots, including the provenance recorded in their `manifest.json`.
 
+### Removed
+- The pre-generated uenv image inventory option (`--uenv-image-inventory`, the `CSCS_RFM_UENV_IMAGE_INVENTORY` environment variable, and the standalone `generate_uenv_image_inventory.py` script). The reporter now always queries the uenv registry live via `uenv image find --json @<system>` per target system; an A/B comparison on daint (2026-12-16) produced byte-identical matrices apart from the generation timestamp. `config/utilities/uenv.py` correspondingly dropped its inventory-file branch. The snapshot baselines test (`tests/test_snapshot.py`) was removed with the baselines it compared against.
+- Note for anyone still exporting `CSCS_RFM_UENV_IMAGE_INVENTORY`: the variable is now **ignored** — the reporter queries the uenv CLI live regardless, so off-cluster use requires access to a vcluster with the `uenv` CLI.
+
+### Added
+- Unit tests for `_query_uenv_image_inventory()` (`config/utilities/test_uenv_inventory.py`): per-system query merge with deduplication, the fallback query without target systems, and the error paths (CLI failure, invalid JSON, missing `records`). The uenv CLI failure now raises an actionable `ConfigError` naming the CLI instead of an opaque JSON-parse error.
+
 ---
 
 ## [1.5.1] - 2026-07-07

@@ -12,7 +12,6 @@ class ReFrameReporterConfig:
         check_paths (list[Path]): Paths where checks are located.
         recursive (bool): Whether to search for checks recursively.
         uenv_recipes_dir (Optional[Path]): Directory containing uEnv recipes.
-        uenv_image_inventory (Optional[Path]): Path to the uEnv image inventory file.
         uenv_env (dict[str, str]): Additional environment variables for uEnv.
         output_dir (Path): Directory where reports will be saved. Defaults to current working directory.
         filename (str): Base filename for the generated report. Defaults to "eligible_tests.md".
@@ -24,7 +23,6 @@ class ReFrameReporterConfig:
     check_paths: list[Path] = field(default_factory=list)
     recursive: bool = False
     uenv_recipes_dir: Optional[Path] = None
-    uenv_image_inventory: Optional[Path] = None
     uenv_env: dict[str, str] = field(default_factory=dict)
     output_dir: Path = field(default_factory=lambda: Path.cwd())
     filename: str = "eligible_tests.md"
