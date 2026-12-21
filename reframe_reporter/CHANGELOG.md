@@ -4,6 +4,22 @@ All notable changes to `reframe_reporter` are documented here.
 
 ---
 
+## [1.5.3] - 2026-12-18
+
+### Added
+- Self-contained HTML coverage matrix written next to the Markdown report
+  (same stem, `.html`): cluster checkboxes, platform / micro-architecture
+  presets, per-system column groups with `prod`/`maint` sub-columns, and a
+  mode toggle (both / production only / maintenance only). The page embeds
+  the data as JSON and makes no network requests, so it can be opened from
+  disk or served straight from GitHub Pages.
+- `reframe_reporter/systems_meta.py`: hand-maintained platform and uarch
+  metadata per vCluster (seeded from docs.cscs.ch) used for the presets.
+- Shared `reframe_reporter/matrix.py` data builder consumed by both the
+  Markdown and HTML renderers, so the two views cannot drift.
+- The reporter now keeps `tags` and `maintainers` from `reframe --describe`
+  in its internal schema (they were dropped) and shows them in the HTML view.
+
 ## [1.5.2] - 2026-12-16
 
 ### Changed
