@@ -22,6 +22,27 @@ def normalize_result_name(display_name):
     return base_test_name(name)
 
 
+def latest_report_path(system, mode, results_root):
+    """Return the actual ``latest.json`` path for one target, or None.
+
+    ``mode`` is the third field of a matrix target: a run mode for
+    ``--matrix-mode`` entries, a tag for ``--matrix-tag`` entries. Only
+    run modes have a nightly ``latest.json`` report, so anything else
+    yields None.
+    """
+    mode_dir = _MODE_DIR.get(mode)
+    if mode_dir is None:
+        return None
+    roots = (results_root if isinstance(results_root, (list, tuple))
+             else [results_root])
+    for root in roots or []:
+        candidate = os.path.join(root, system, mode_dir,
+                                 "latest.json")
+        if os.path.isfile(candidate):
+            return candidate
+    return None
+
+
 def results_from_latest(targets, results_root):
     """Read latest.json report files under ``<results_root>/<sys>/<mode>/``.
 
@@ -40,15 +61,8 @@ def results_from_latest(targets, results_root):
         if len(parts) < 3:
             continue
         label, system, mode = parts[0], parts[1], parts[2]
-        mode_dir = _MODE_DIR.get(mode, mode)
-        path = None
-        roots = (results_root if isinstance(results_root, (list, tuple))
-                 else [results_root])
-        for root in roots:
-            candidate = os.path.join(root, system, mode_dir, "latest.json")
-            if os.path.isfile(candidate):
-                path = candidate
-                break
+        path = latest_report_path(system, mode,
+                                     results_root)
         if path is None:
             continue
         try:

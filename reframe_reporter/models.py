@@ -18,6 +18,9 @@ class ReFrameReporterConfig:
         system (str): Target system name.
         mode (Optional[str]): Execution mode (e.g., production, maintenance).
         tag (Optional[str]): ReFrame tag to filter checks.
+        results_roots (list[str]): Scratch roots searched for per-cluster
+            ReFrame ``latest.json`` run reports (e.g. a ``svc_reframe``
+            reframe tree). Empty means no result collection.
     """
     config_files: list[Path] = field(default_factory=list)
     check_paths: list[Path] = field(default_factory=list)
@@ -30,6 +33,7 @@ class ReFrameReporterConfig:
     system: str = ""
     mode: Optional[str] = None
     tag: Optional[str] = None
+    results_roots: list[str] = field(default_factory=list)
 
 @dataclass
 class CommandResult:

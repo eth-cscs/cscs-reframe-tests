@@ -51,6 +51,74 @@ def test_fetch_results_without_root_is_empty():
     assert rm.fetch_results(["foo-prod:foo:production"]) == {}
 
 
+def test_results_from_latest_accepts_multiple_roots(tmp_path):
+    _latest(tmp_path / "ritom", "alpha", "prod",
+            [{"display_name": "Alpha", "result": "pass"}])
+    _latest(tmp_path / "capstor", "beta", "maint",
+            [{"display_name": "Beta", "result": "fail"}])
+    res = rm.results_from_latest(
+        ["alpha-prod:alpha:production", "beta-maint:beta:maintenance"],
+        [str(tmp_path / "ritom"), str(tmp_path / "capstor")])
+    assert res["alpha-prod"]["rows"]["Alpha"] == {"pass": 1}
+    assert res["beta-maint"]["rows"]["Beta"] == {"fail": 1}
+
+
+def test_orchestrator_results_context_is_opt_in(tmp_path):
+    from reframe_reporter.models import ReFrameReporterConfig
+    from reframe_reporter.orchestrator import ReportOrchestrator
+
+    _latest(tmp_path / "results", "foo", "prod",
+            [{"display_name": "Alpha", "result": "pass"}])
+
+    base = ReFrameReporterConfig(output_dir=tmp_path)
+    ctx = {"targets": ["foo-prod:foo:production"]}
+    off = ReportOrchestrator(base)._results_context(ctx)
+    assert "results" not in off
+
+    on = ReFrameReporterConfig(
+        output_dir=tmp_path,
+        results_roots=[str(tmp_path / "results")])
+    got = ReportOrchestrator(on)._results_context(ctx)
+    assert got["results"]["foo-prod"]["rows"]["Alpha"] == {"pass": 1}
+    # the original context dict is not mutated
+    assert "results" not in ctx
+
+
+def test_orchestrator_results_context_survives_missing_root(tmp_path):
+    from reframe_reporter.models import ReFrameReporterConfig
+    from reframe_reporter.orchestrator import ReportOrchestrator
+
+    cfg = ReFrameReporterConfig(
+        output_dir=tmp_path,
+        results_roots=[str(tmp_path / "does-not-exist")])
+    ctx = {"targets": ["foo-prod:foo:production"]}
+    got = ReportOrchestrator(cfg)._results_context(ctx)
+    assert "results" not in got
+
+
+def test_cli_results_root_flag_and_env(monkeypatch):
+    import sys
+    from unittest.mock import patch
+    from reframe_reporter.cli import parse_args
+
+    monkeypatch.delenv("CSCS_RFM_RESULTS_ROOTS", raising=False)
+
+    with patch.object(sys, "argv", ["reframe_reporter", "--matrix-mode", "a:b:c"]):
+        parsed, _ = parse_args()
+    assert parsed.config.results_roots == []
+
+    argv = ["reframe_reporter", "--matrix-mode", "a:b:c",
+            "--results-root", "/one", "--results-root", "/two"]
+    with patch.object(sys, "argv", argv):
+        parsed, _ = parse_args()
+    assert parsed.config.results_roots == ["/one", "/two"]
+
+    monkeypatch.setenv("CSCS_RFM_RESULTS_ROOTS", "/env/one:/env/two")
+    with patch.object(sys, "argv", ["reframe_reporter", "--matrix-mode", "a:b:c"]):
+        parsed, _ = parse_args()
+    assert parsed.config.results_roots == ["/env/one", "/env/two"]
+
+
 def test_latest_report_path_only_maps_run_modes(tmp_path):
     _latest(tmp_path, "foo", "prod",
             [{"display_name": "Alpha", "result": "pass"}])

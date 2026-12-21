@@ -179,25 +179,39 @@ across daint, eiger, santis, clariden, starlex and pilatus) are regenerated nigh
 
 Each snapshot set contains:
 
-* the full maintenance + production test coverage matrix
-* the uenv image inventories used to generate it (per system and merged)
+* the full maintenance + production test coverage matrix (Markdown)
+* the same matrix as a self-contained HTML page (published as `index.html`, the GitHub Pages entry point)
 * a `manifest.json` recording the generator cluster, the ReFrame version, and the exact `cscs-reframe-tests` and `alps-uenv` commits the matrix was produced from
 
 The static copies previously stored under `reframe_reporter/snapshots/` have been removed; consult the snapshots repository for up-to-date results.
 
-Every matrix run also writes a self-contained HTML view next to the Markdown
-report (same stem, `.html` suffix). The page embeds the matrix data and needs
-no server or network access: open it from disk, or publish it as-is on GitHub
-Pages (the nightly pipeline publishes it as `index.html`). It lets you pick the
-clusters to display (individually or by platform / micro-architecture preset),
-toggle the production and maintenance columns, expand parameter variants, and
-see each test's description, tags and maintainers.
+### HTML coverage matrix
 
-The system metadata used for the presets (`reframe_reporter/systems_meta.py`)
-is a small hand-maintained table seeded from
-[docs.cscs.ch/clusters](https://docs.cscs.ch/clusters) (platforms) and
-[docs.cscs.ch/alps/hardware](https://docs.cscs.ch/alps/hardware)
-(micro-architectures); update it when a vCluster changes.
+Every matrix run also writes a self-contained HTML view next to the Markdown report (same stem, `.html` suffix). The page embeds the matrix data as JSON and needs no server or network access: open it from disk, or publish it as-is on GitHub Pages.
+
+* **Cluster selection** — tick individual clusters, or use a preset (HPC platform, MLP/CWP, TDS subsets, GH-cluster groups). TDS vClusters are ordinary columns (they carry `tds`/`ochami` badges and list the production cluster they validate); the `TDS / development` preset selects all of them, while `include TDS` adds only the TDS validating the currently selected production clusters — for HPC Platform that is starlex, pilatus and the OpenCHAMI clones turnen (clone of starlex) and pfaffen (clone of pilatus); starlex, being the generic GPU TDS, also shows up under the MLP and CWP presets. Clones are placed right after their original in the table so the two can be compared side by side.
+* **Columns** — one group per system with `prod` / `maint` sub-columns; the mode toggle switches between both, production only, and maintenance only. `uarch` and the TDS filter sit in their own row, which keeps the preset row narrow.
+* **Test details** — description, tags and maintainers per row, parameter variants in an expandable list, and a link to the test source pinned to the commit from `CSCS_RFM_SOURCE_REVISION` (when set) so the links stay valid after the branch moves on.
+* **Latest-run outcomes** — the default view colours each eligible cell by the outcome of the most recent ReFrame run (`✓` pass, `✗` fail, `⚠` expected failure, `⊘` skipped, `○` eligible but no result recorded, `–` not eligible), worst outcome winning when a row has several test cases. `eligibility only` turns the colours off. The legend sits in the table footer under the per-target totals row, so both stay visible while scrolling. Results are embedded, so gaps are visible: a cluster whose nightly run is missing or stale shows `○`.
+* **System metadata** — `reframe_reporter/systems_meta.py` is a small hand-maintained table seeded from [docs.cscs.ch/clusters](https://docs.cscs.ch/clusters) (platforms) and [docs.cscs.ch/alps/hardware](https://docs.cscs.ch/alps/hardware) (micro-architectures); update it when a vCluster changes.
+
+### uenv coverage page
+
+When the matrix runs with `--results-root`, the reporter also writes `uenv.html` next to it (linked from the matrix header, and linking back). The page answers "which of the registry images does the test suite actually exercise?":
+
+* **Rows** are the uenv families registered on the selected vCluster (`uenv image find --json @<system>`), all of them — exercised ones first, then a separator and the families that are in the registry but that no test uses (the visible gap).
+* **Columns** in the grid view are only the uenvs exercised by at least one test; tests are grouped by their `checks/<section>` folder.
+* A test case is attributed to an image through ReFrame's environment name (`<name>_<version>_<tag>_<uarch>[_<view>]`, dots in the version turned into underscores), which maps one-to-one onto a registry record; the nightly `latest.json` reports carry the `environ` per test case.
+* Three views: **summary** (one row per family: registry versions and newest image, the image the run used, test count, outcome breakdown per outcome), **grid** (tests as rows, exercised uenvs as columns, glyphs only) and **detail** (one row per test × uenv with the outcome written out and the failure cause from the run's `fail_reason` / `fail_phase`, e.g. `aborted due to ForceExitError (compile)`, `sanity error: ...`, `performance error: ...`; `fail_deps` / `skip` / `xfail` get a plain-text fallback when the report carries no reason).
+
+### Latest-run result sources
+
+The HTML matrix can show whether each eligible test passed in the last run. Results are read from the nightly `latest.json` reports under `--results-root`; nothing is queried over the network. Without a results root the page stays in eligibility-only mode and the results toggle is hidden.
+
+| Option | Env fallback | Purpose |
+| :--- | :--- | :--- |
+| `--results-root DIR` (repeatable) | `CSCS_RFM_RESULTS_ROOTS` (colon-separated) | Scratch roots searched for `<root>/<system>/<prod\|maint>/latest.json` ReFrame run reports. Pass every scratch tree that holds `svc_reframe` reports — on daint that is `/ritom/scratch/cscs/svc_reframe/reframe`, `/capstor/scratch/cscs/svc_reframe/reframe` and `/iopsstor/scratch/cscs/svc_reframe/reframe`. |
+| — | `CSCS_RFM_SOURCE_REVISION` | Commit SHA used for the per-test source links and the page header. |
 
 ## Generating Coverage Reports Manually
 
@@ -219,7 +233,20 @@ python3 cscs-reframe-tests/reframe_reporter/run_report.py \
 
 Pass all targets in a single `--matrix-mode` invocation; see the
 [snapshots repository](https://github.com/cscs-reframe-bot/reframe-snapshots)
-for the exact target list used by the nightly pipeline.
+for the exact target list used by the nightly pipeline. Add `--results-root`
+(repeat per scratch tree) to embed the latest-run outcomes:
+
+```bash
+python3 cscs-reframe-tests/reframe_reporter/run_report.py \
+--matrix-mode "daint-prod:daint:production,daint-maint:daint:maintenance" \
+-C cscs-reframe-tests/config/cscs.py -c cscs-reframe-tests/checks \
+-R --uenv-recipes-dir alps-uenv/recipes \
+--results-root /ritom/scratch/cscs/svc_reframe/reframe \
+--results-root /capstor/scratch/cscs/svc_reframe/reframe \
+--results-root /iopsstor/scratch/cscs/svc_reframe/reframe \
+-o ./coverage_reports \
+-f eligible_tests_matrix.md
+```
 
 ## Tag-based Coverage Matrix
 
