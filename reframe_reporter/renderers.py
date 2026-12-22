@@ -7,21 +7,26 @@ from urllib.parse import quote
 from .matrix import base_test_name, build_matrix
 from .utils import StringUtils
 
+
 class ReportGenerator(ABC):
     """Base class for generating report files from test data.
 
-    Provides common utilities for string normalization and path handling used by
+    Provides common utilities for string normalization and path handling
+    used by
     specific renderer implementations.
     """
 
     @abstractmethod
-    def generate(self, data: List[Dict[str, Any]], path: Path, context: Dict[str, Any]) -> None:
+    def generate(self, data: List[Dict[str, Any]], path: Path,
+                 context: Dict[str, Any]) -> None:
         """Generates a report file at the specified path.
 
         Args:
-            data (List[Dict[str, Any]]): The list of test data entries to include in the report.
+            data (List[Dict[str, Any]]): The list of test data entries to
+                include in the report.
             path (Path): The output destination file path.
-            context (Dict[str, Any]): Metadata and configuration for the current run.
+            context (Dict[str, Any]): Metadata and configuration for the
+                current run.
         """
         pass
 
@@ -32,7 +37,8 @@ class ReportGenerator(ABC):
             text (str): The raw input string.
 
         Returns:
-            str: The normalized string with table-breaking characters removed or replaced.
+            str: The normalized string with table-breaking characters
+                removed or replaced.
         """
         return StringUtils.normalize_table_string(text)
 
@@ -40,10 +46,12 @@ class ReportGenerator(ABC):
         """Splits a test name from its associated parameters.
 
         Args:
-            test_name (str): The full test name string including parameters (e.g., 'TestName %param1 %param2').
+            test_name (str): The full test name string including parameters
+                (e.g., 'TestName %param1 %param2').
 
         Returns:
-            Tuple[str, List[str]]: A tuple containing the base test name and a list of parameters.
+            Tuple[str, List[str]]: A tuple containing the base test name and
+                a list of parameters.
         """
         return StringUtils.split_name_and_params(test_name)
 
@@ -52,17 +60,14 @@ class ReportGenerator(ABC):
         import re
         return re.sub(r'<br>.*', '', name).strip()
 
-
     def _normalize_test_name(self, name: str) -> str:
         """Normalize prefixes so names match eligible-tests style."""
         return base_test_name(name)
-
 
     def _extract_variant_details(self, name: str):
         """Extract parameter lines from test name."""
         parts = name.split('<br>')
         return [p.strip('• ').strip() for p in parts[1:]]
-
 
     def _render_collapsible_variants(self, variants):
         """Render collapsible block listing parameter variants."""
@@ -85,7 +90,7 @@ class ReportGenerator(ABC):
             f"{inner}\n\n"
             "</details>"
         )
-    
+
     def _group_tests_by_base(self, test_names):
         from collections import defaultdict
         import re
@@ -106,13 +111,12 @@ class ReportGenerator(ABC):
 
         return grouped
 
-    
-
 
 class MatrixModeRenderer(ReportGenerator):
     """Renderer for creating a coverage matrix across multiple systems."""
 
-    def generate(self, data: List[Dict[str, Any]], path: Path, context: Dict[str, Any]) -> None:
+    def generate(self, data: List[Dict[str, Any]], path: Path,
+                 context: Dict[str, Any]) -> None:
         """Generates a Markdown coverage matrix.
 
         Args:
@@ -120,8 +124,10 @@ class MatrixModeRenderer(ReportGenerator):
             path (Path): Output file path.
             context (Dict[str, Any]): Context containing 'targets'.
         """
-        timestamp = datetime.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %z")
-        content = ["## Test Coverage Matrix", "", f"- Generated: `{timestamp}`", ""]
+        timestamp = datetime.datetime.now().astimezone().strftime(
+            "%Y-%m-%d %H:%M:%S %z")
+        content = ["## Test Coverage Matrix", "",
+                   f"- Generated: `{timestamp}`", ""]
 
         targets = context.get("targets", [])
         if not targets:
@@ -173,7 +179,8 @@ class MatrixModeRenderer(ReportGenerator):
 
                         formatted_name += (
                             f"<br><details>"
-                            f"<summary>🔽 {len(row['variants'])} variants</summary>"
+                            f"<summary>🔽 {len(row['variants'])} variants"
+                            f"</summary>"
                             f"{details}</details>"
                         )
 

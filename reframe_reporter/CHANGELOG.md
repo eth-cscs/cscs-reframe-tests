@@ -15,6 +15,11 @@ All notable changes to `reframe_reporter` are documented here.
 - Shared `reframe_reporter/matrix.py` data builder consumed by both the Markdown and HTML renderers, so the two views cannot drift.
 - The reporter now keeps `tags` and `maintainers` from `reframe --describe` in its internal schema (they were dropped) and shows them in the HTML view.
 - `CSCS_RFM_SOURCE_REVISION` (optional) pins the per-test source links and the page header to a commit instead of the current branch.
+- The reporter now prints every file it writes: the Markdown report path, the HTML sibling (`HTML report: ...`) and the uenv coverage page when one is generated.
+
+### Changed
+- CLI long option names aligned with ReFrame's own flags: `-C/--config` (configuration file) and `-c/--checks` (check search path). The short flags are unchanged; the old long names `--checks` (for `-C`) and `--config_dir` (for `-c`) are gone.
+- README: Getting Started examples all run `python3 cscs-reframe-tests/reframe_reporter/run_report.py` from outside the checkout and name the interpreter (the one with ReFrame installed, Python >= 3.9; `dataclasses` is not in the stdlib on 3.6); a new §4 shows a report with the latest-run results; a note explains that `-c` adds a ReFrame check search path and never restricts the listing.
 
 ## [1.5.2] - 2026-12-16
 

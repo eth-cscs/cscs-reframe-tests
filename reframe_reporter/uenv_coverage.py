@@ -203,7 +203,8 @@ def collect(targets, results_root):
             families.setdefault(name, []).append({
                 "version": version, "tag": tag, "uarch": uarch,
                 "date": date,
-                "tested": bool(per_image[(name, version, tag, uarch)]["tests"]),
+                "tested": bool(
+                    per_image[(name, version, tag, uarch)]["tests"]),
             })
 
         families_out = []

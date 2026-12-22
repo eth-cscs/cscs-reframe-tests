@@ -62,7 +62,7 @@ def results_from_latest(targets, results_root):
             continue
         label, system, mode = parts[0], parts[1], parts[2]
         path = latest_report_path(system, mode,
-                                     results_root)
+                                  results_root)
         if path is None:
             continue
         try:

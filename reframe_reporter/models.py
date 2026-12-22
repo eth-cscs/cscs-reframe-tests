@@ -2,19 +2,23 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
+
 @dataclass
 class ReFrameReporterConfig:
     """
     Configuration settings for the ReFrame Reporter.
 
     Attributes:
-        config_files (list[Path]): List of paths to ReFrame configuration files.
+        config_files (list[Path]): List of paths to ReFrame configuration
+            files.
         check_paths (list[Path]): Paths where checks are located.
         recursive (bool): Whether to search for checks recursively.
         uenv_recipes_dir (Optional[Path]): Directory containing uEnv recipes.
         uenv_env (dict[str, str]): Additional environment variables for uEnv.
-        output_dir (Path): Directory where reports will be saved. Defaults to current working directory.
-        filename (str): Base filename for the generated report. Defaults to "eligible_tests.md".
+        output_dir (Path): Directory where reports will be saved. Defaults
+            to current working directory.
+        filename (str): Base filename for the generated report. Defaults to
+            "eligible_tests.md".
         system (str): Target system name.
         mode (Optional[str]): Execution mode (e.g., production, maintenance).
         tag (Optional[str]): ReFrame tag to filter checks.
@@ -34,6 +38,7 @@ class ReFrameReporterConfig:
     mode: Optional[str] = None
     tag: Optional[str] = None
     results_roots: list[str] = field(default_factory=list)
+
 
 @dataclass
 class CommandResult:

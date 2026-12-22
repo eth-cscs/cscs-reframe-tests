@@ -579,7 +579,8 @@ tfoot tr.legend-row td {
   var SEVERITY = {fail: 4, abort: 3, skip: 2, xfail: 1, pass: 0};
 
   function worstKey(counts) {
-    var keys = Object.keys(counts || {}).filter(function (k) { return counts[k]; });
+    var keys = Object.keys(counts || {}).filter(
+      function (k) { return counts[k]; });
     if (!keys.length) { return null; }
     return keys.reduce(function (a, b) {
       return (SEVERITY[b] || 0) > (SEVERITY[a] || 0) ? b : a;

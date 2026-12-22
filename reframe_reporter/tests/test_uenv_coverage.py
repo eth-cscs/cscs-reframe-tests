@@ -52,11 +52,13 @@ def _latest(tmp_path, system, mode, cases):
 
 def test_collect_maps_environ_to_registry_image(tmp_path, monkeypatch):
     _latest(tmp_path, "foo", "prod", [
-        {"display_name": "Alpha %x=1 ~foo:normal+prgenv-gnu_26_9_v3_gh200_default",
+        {"display_name": "Alpha %x=1 "
+                         "~foo:normal+prgenv-gnu_26_9_v3_gh200_default",
          "result": "pass",
          "environ": "prgenv-gnu_26_9_v3_gh200_default",
          "filename": "/r/checks/microbenchmarks/alpha.py"},
-        {"display_name": "Alpha %x=2 ~foo:normal+prgenv-gnu_26_9_v3_gh200_default",
+        {"display_name": "Alpha %x=2 "
+                         "~foo:normal+prgenv-gnu_26_9_v3_gh200_default",
          "result": "fail",
          "environ": "prgenv-gnu_26_9_v3_gh200_default",
          "filename": "/r/checks/microbenchmarks/alpha.py"},
@@ -137,6 +139,7 @@ def test_case_cause_reads_fail_reason_and_phase():
     assert uc.case_cause({"result": "fail_deps"}) == "dependency failed"
     assert uc.case_cause({"result": "skip"}) == "skipped"
     assert uc.case_cause({"result": "xfail"}) == "expected failure"
+
 
 def test_collect_carries_case_cause(tmp_path, monkeypatch):
     _latest(tmp_path, "foo", "prod", [

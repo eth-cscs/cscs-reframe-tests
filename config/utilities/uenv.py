@@ -22,6 +22,7 @@ _RFM_META_DIR = pathlib.Path('meta')
 UENV_RECIPES_ENVVAR = 'CSCS_RFM_UENV_RECIPES_DIR'
 UENV_TARGET_SYSTEMS_ENVVAR = 'CSCS_RFM_UENV_TARGET_SYSTEMS'
 
+
 def uarch(partition):
     """
     Return the uenv uarch tag of the nodes in a reframe partition description.
@@ -60,8 +61,9 @@ def _uenv_version_and_tag_from_label(
     Given a uenv label "{name}/{ver}:{tag} it returns the tuple (ver, tag).
 
     Values are returned as str and any semantic is left to the user.
-    The only required component is the name; if any (or both) of the two is missing,
-    the related tuple component is considered not specified and set to None.
+    The only required component is the name; if any (or both) of the two is
+    missing, the related tuple component is considered not specified and set
+    to None.
     """
 
     if uenv_label is None or ("/" not in uenv_label and ":" not in uenv_label):
@@ -104,6 +106,7 @@ def _parse_uenv_identifier(
         uenv_path = None
 
     return (uenv_name, uenv_path)
+
 
 def _query_uenv_image_inventory() -> list[dict]:
     # Query the UENV CLI for the image inventory. Prefer explicit per-system
@@ -166,7 +169,8 @@ def _query_uenv_image_inventory() -> list[dict]:
 
     if not isinstance(inventory, dict):
         raise ConfigError(
-            f"Invalid UENV inventory JSON: expected object, got {type(inventory).__name__}"
+            f"Invalid UENV inventory JSON: expected object, got "
+            f"{type(inventory).__name__}"
         )
 
     records = inventory.get('records')
@@ -287,6 +291,7 @@ def _load_uenvs_from_recipes(recipe_dir: str) -> list[dict]:
 
     return uenv_environments
 
+
 def _get_uenvs() -> Optional[List]:
     recipes_dir = os.environ.get(UENV_RECIPES_ENVVAR, None)
     if recipes_dir:
@@ -304,7 +309,8 @@ def _get_uenvs() -> Optional[List]:
 
     for uenv in uenv_list:
         uenv_identifier, *uenv_mountpoint = uenv.split(_UENV_MOUNT_DELIMITER)
-        uenv_identifier = uenv_identifier.replace(_UENV_RFM_SYSTEM_DELIMITER, _UENV_CLI_SYSTEM_DELIMITER)
+        uenv_identifier = uenv_identifier.replace(
+            _UENV_RFM_SYSTEM_DELIMITER, _UENV_CLI_SYSTEM_DELIMITER)
         uenv_name, uenv_path = _parse_uenv_identifier(uenv_identifier)
 
         if len(uenv_mountpoint) > 0:
@@ -315,7 +321,9 @@ def _get_uenvs() -> Optional[List]:
         # Check if given uenv_name is a path to a squashfs archive
         if uenv_path:
             if not uenv_path.is_file():
-                raise ConfigError(f"{uenv_name} is not a valid path to a squashfs uenv image")
+                raise ConfigError(
+                    f"{uenv_name} is not a valid path to a squashfs uenv "
+                    f"image")
 
             # We cannot inspect for target systems
             target_system = '*'
@@ -389,19 +397,21 @@ def _get_uenvs() -> Optional[List]:
                 .replace("/", "_")
                 .replace("%", "_")
                 .replace(".", "_")
-                .replace("@", "_") # _UENV_CLI_SYSTEM_DELIMITER
+                .replace("@", "_")  # _UENV_CLI_SYSTEM_DELIMITER
             )
             env['name'] = f'{uenv_name_pretty}_{k}'
 
             if not env.get('extras', {}).get('version'):
-                env.setdefault("extras", {})["version"] = _uenv_version_and_tag_from_label(uenv_name)
+                env.setdefault("extras", {})["version"] = (
+                    _uenv_version_and_tag_from_label(uenv_name))
 
             env['resources'] = {
                 'uenv': {
                     'file': str(image_path),
                     'mount': uenv_mountpoint,
                     'uenv': (
-                        f'{str(image_path):{uenv_mountpoint}}' if uenv_mountpoint else str(image_path)
+                        (f'{str(image_path):{uenv_mountpoint}}'
+                         if uenv_mountpoint else str(image_path))
                     ),
                 }
             }

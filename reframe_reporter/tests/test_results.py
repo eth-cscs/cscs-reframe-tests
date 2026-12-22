@@ -103,7 +103,8 @@ def test_cli_results_root_flag_and_env(monkeypatch):
 
     monkeypatch.delenv("CSCS_RFM_RESULTS_ROOTS", raising=False)
 
-    with patch.object(sys, "argv", ["reframe_reporter", "--matrix-mode", "a:b:c"]):
+    with patch.object(sys, "argv",
+                      ["reframe_reporter", "--matrix-mode", "a:b:c"]):
         parsed, _ = parse_args()
     assert parsed.config.results_roots == []
 
@@ -114,7 +115,8 @@ def test_cli_results_root_flag_and_env(monkeypatch):
     assert parsed.config.results_roots == ["/one", "/two"]
 
     monkeypatch.setenv("CSCS_RFM_RESULTS_ROOTS", "/env/one:/env/two")
-    with patch.object(sys, "argv", ["reframe_reporter", "--matrix-mode", "a:b:c"]):
+    with patch.object(sys, "argv",
+                      ["reframe_reporter", "--matrix-mode", "a:b:c"]):
         parsed, _ = parse_args()
     assert parsed.config.results_roots == ["/env/one", "/env/two"]
 
@@ -128,3 +130,42 @@ def test_latest_report_path_only_maps_run_modes(tmp_path):
                                  str(tmp_path)) is None
     res = rm.results_from_latest(["tag:foo:vs-node-validator"], str(tmp_path))
     assert res == {}
+
+
+def test_cli_config_and_checks_long_options(monkeypatch):
+    """-C/--config is the ReFrame config file, -c/--checks the check path."""
+    import sys
+    from pathlib import Path
+    from unittest.mock import patch
+    from reframe_reporter.cli import parse_args
+
+    monkeypatch.delenv("CSCS_RFM_RESULTS_ROOTS", raising=False)
+    argv = ["reframe_reporter", "--matrix-mode", "a:b:c",
+            "-C", "cfg.py", "-c", "checks"]
+    with patch.object(sys, "argv", argv):
+        parsed, _ = parse_args()
+    assert parsed.extra_args[:2] == ["-C", str(Path("cfg.py").resolve())]
+    assert parsed.extra_args[2:4] == ["-c", str(Path("checks").resolve())]
+
+    argv = ["reframe_reporter", "--matrix-mode", "a:b:c",
+            "--config", "cfg.py", "--checks", "checks"]
+    with patch.object(sys, "argv", argv):
+        parsed, _ = parse_args()
+    assert parsed.extra_args[:4] == [
+        "-C", str(Path("cfg.py").resolve()),
+        "-c", str(Path("checks").resolve())]
+
+
+def test_orchestrator_prints_html_and_uenv_outputs(tmp_path, capsys):
+    """_render_outputs reports the Markdown, HTML and uenv page it wrote."""
+    from reframe_reporter.models import ReFrameReporterConfig
+    from reframe_reporter.orchestrator import ReportOrchestrator
+
+    orch = ReportOrchestrator(
+        ReFrameReporterConfig(output_dir=tmp_path, results_roots=[]))
+    out = tmp_path / "matrix.md"
+    orch._write_uenv_html = lambda path, ctx: None
+    orch._render_outputs([], out, ["a-prod:a:production"], False)
+    printed = capsys.readouterr().out
+    assert f"[INFO] Output file: {out}" in printed
+    assert f"[INFO] HTML report: {out.with_suffix('.html')}" in printed

@@ -211,7 +211,8 @@ tbody td.cause { text-align: left; color: var(--muted); font-size: 0.86rem;
     r2.appendChild(el('span', 'lbl', 'View'));
     [['summary', 'summary (uenv \\u2192 tests)'],
      ['grid', 'grid (test \\u2192 uenv)'],
-     ['detail', 'detail (test \\u2192 outcome + cause)']].forEach(function (p) {
+     ['detail',
+      'detail (test \\u2192 outcome + cause)']].forEach(function (p) {
       var b = el('button', view === p[0] ? 'active' : null, p[1]);
       b.type = 'button';
       b.addEventListener('click', function () { view = p[0]; render(); });
@@ -254,7 +255,8 @@ tbody td.cause { text-align: left; color: var(--muted); font-size: 0.86rem;
       if (!n && !sepDone && fams.some(nTests)) {
         sepDone = true;
         var sep = el('tr', 'cat');
-        var sth = el('th', null, 'register present, not exercised by any test');
+        var sth = el('th', null,
+                     'register present, not exercised by any test');
         sth.colSpan = 5;
         sep.appendChild(sth);
         tbody.appendChild(sep);

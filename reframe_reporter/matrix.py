@@ -62,7 +62,8 @@ def build_matrix(data, targets):
 
     Args:
         data: list of parsed test dicts (see executor.parse_json), each with
-            `display_name`, `file` and `target` (the `label:system:mode` entry).
+            `display_name`, `file` and `target` (the `label:system:mode`
+            entry).
         targets: ordered matrix target entries.
 
     Returns:

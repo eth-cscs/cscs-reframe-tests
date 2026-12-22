@@ -19,7 +19,7 @@ A modular Python tool for discovering, analyzing, and reporting eligible ReFrame
 
 Before using the ReFrame Test Reporter, ensure the following are available:
 
-- **Python 3.9+** — required for type hint syntax used throughout the codebase.
+- **Python 3.9+** — required for type hint syntax used throughout the codebase. Run the reporter with the Python that has ReFrame installed (e.g. the ReFrame virtualenv, `$VENV/bin/python`). On Python 3.6 `dataclasses` is not part of the standard library, so a plain system `python3` is not enough.
 - **ReFrame** — must be installed and accessible in `PATH`. The reporter runs `reframe --describe` as a subprocess.
 - **uenv CLI** — required to query the uenv image registry on Alps vClusters.
 - **Access to CSCS vClusters** — needed for uenv registry queries and for running ReFrame with system configurations.
@@ -97,24 +97,26 @@ reframe_reporter/
 
 ## 💻 Getting Started & Usage
 
-Run the reporter using the main entry script (`run_report.py`).
+Run the reporter from outside the repository checkout using the main entry script (`run_report.py`). All examples below assume the current directory is the parent of the `cscs-reframe-tests` checkout.
 
 ### 1. Matrix Mode 
 Provide multiple target entries to generate an aggregated test matrix. The `--matrix-mode` flag accepts a comma-separated list of targets formatted as `label:system:mode`.
 
 **Example with multiple targets:**
 ```bash
-python3 run_report.py \
+python3 cscs-reframe-tests/reframe_reporter/run_report.py \
    --matrix-mode "daint-maint:daint:maintenance,daint-prod:daint:production" \
    -C cscs-reframe-tests/config/cscs.py \
    -c cscs-reframe-tests/checks
 ```
 
+> **Note on `-C` and `-c`.** The flags are forwarded to ReFrame verbatim: `-C` (`--config`) selects the ReFrame configuration file and `-c` (`--checks`) adds a check search path — it never restricts the listing. The `production` / `maintenance` modes defined in `config/cscs.py` already add the whole `checks/` tree to the search path, so passing a narrower `-c` still lists the full suite. To narrow the listing, pass ReFrame filters as extra arguments after `--` (e.g. `-- --tag=...` or `-n <pattern>`).
+
 ### 2. Matrix Tag 
 Compare test coverage across different tag expressions on one or more systems. The `--matrix-tag` flag accepts a comma-separated list of targets formatted as `label:system:tag`.
 
 ```bash
-python3 run_report.py \
+python3 cscs-reframe-tests/reframe_reporter/run_report.py \
    --matrix-tag "daint-prod:daint:production,daint-maint:daint:maintenance" \
    -C cscs-reframe-tests/config/cscs.py \
    -c cscs-reframe-tests/checks
@@ -124,7 +126,7 @@ python3 run_report.py \
 Perform uenv-aware test listing by letting the reporter query the uenv image registry live for each target system:
 
 ```bash
-python3 run_report.py \
+python3 cscs-reframe-tests/reframe_reporter/run_report.py \
   --matrix-mode "daint-maint:daint:maintenance,daint-prod:daint:production" \
   --uenv-recipes-dir alps-uenv/recipes \
   -C cscs-reframe-tests/config/cscs.py
@@ -132,14 +134,30 @@ python3 run_report.py \
 * **Requirements** 
   * Access to a vcluster with the `uenv` CLI (registry queries run per target system)
   * uenv recipes (from [alps-uenv](https://github.com/eth-cscs/alps-uenv))
+
+### 4. Report with Latest-Run Results (latest.json)
+Add one or more `--results-root` directories to colour the HTML matrix by the outcome of the most recent ReFrame run. The same run also writes `uenv.html` next to the matrix, the uenv coverage page:
+
+```bash
+python3 cscs-reframe-tests/reframe_reporter/run_report.py \
+  --matrix-mode "daint-prod:daint:production,daint-maint:daint:maintenance" \
+  --uenv-recipes-dir alps-uenv/recipes \
+  -C cscs-reframe-tests/config/cscs.py \
+  -c cscs-reframe-tests/checks \
+  --results-root /ritom/scratch/cscs/svc_reframe/reframe \
+  --results-root /capstor/scratch/cscs/svc_reframe/reframe \
+  --results-root /iopsstor/scratch/cscs/svc_reframe/reframe \
+  -o ./coverage_reports
+```
+Without `--results-root` the HTML view stays in eligibility-only mode. `--results-root` applies to `--matrix-tag` runs as well; see [Latest-run result sources](#latest-run-result-sources).
 ---
 
 ## 📋 Command-Line Interface Reference
 
 | Argument / Flag | Input Type | Description |
 | :--- | :--- | :--- |
-| `-C`, `--checks`     | `path` | **Required.** Path(s) forwarded as ReFrame's `-C` (config file). Can be specified multiple times. |
-| `-c`, `--config_dir` | `path` | **Required.** Directory forwarded as ReFrame's `-c` (check path). |
+| `-C`, `--config`     | `path` | **Required.** Path(s) forwarded as ReFrame's `-C` (config file). Can be specified multiple times. |
+| `-c`, `--checks` | `path` | **Required.** Directory forwarded as ReFrame's `-c` (check path). |
 | `-R`, `--recursive`| *Flag* | Instructs the framework to search for check directories recursively. |
 | `-f`, `--filename` | `str` | Custom base string for the output report (Defaults to `eligible_tests.md`). |
 | `-o`, `--output_dir` | `path` | Override path for outputs (Defaults to the current working directory). |
@@ -174,7 +192,8 @@ When `CSCS_RFM_UENV_RECIPES_DIR` is set, the normal `CSCS_RFM_UENV`-based path i
 ## Coverage Matrix Snapshots
 
 Live coverage matrices for the CSCS vClusters (production and maintenance modes
-across daint, eiger, santis, clariden, starlex and pilatus) are regenerated nightly by the CSCS validation pipeline and published in the
+across daint, eiger, santis, clariden, starlex and pilatus) are regenerated nightly by the scheduled `report-snapshots` job in the
+[vcluster-validation](https://git.cscs.ch/alps/vcluster-validation) GitLab CI pipeline and published in the
 [cscs-reframe-bot/reframe-snapshots](https://github.com/cscs-reframe-bot/reframe-snapshots) repository.
 
 Each snapshot set contains:
@@ -257,3 +276,5 @@ python3 cscs-reframe-tests/reframe_reporter/run_report.py \
   -c cscs-reframe-tests/checks \
   -o ./coverage_reports
 ```
+
+`--results-root` applies to tag-based runs too; a tag target (e.g. `node-validator:daint:vs-node-validator`) has no `latest.json` report of its own, so it shows no results.
