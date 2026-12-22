@@ -128,6 +128,23 @@ def create_checks(check):
 
     # ----------------------------------------------------------------------- #
     #
+    #                                   CPU
+    #
+    # ----------------------------------------------------------------------- #
+
+    check.CLASS = 'CPU'
+    check.TAGS = {'sysint-CPU', 'production', 'maintenance'}
+
+    check(
+        'cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor',
+        name='scaling-governor',
+        descr='Verify scaling governor is set correctly',
+        valid_systems=['daint', 'eiger', 'santis', 'clariden'],
+        expected=r'performance',
+    )
+
+    # ----------------------------------------------------------------------- #
+    #
     #                                   Network
     #
     # ----------------------------------------------------------------------- #
