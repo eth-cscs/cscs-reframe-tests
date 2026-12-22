@@ -31,6 +31,8 @@ cscs-ci run alps-pilatus-uenv;CSCS_RFM_UENV=prgenv-gnu/26.3:v1
 cscs-ci run alps-linard-uenv;CSCS_RFM_UENV=icon/26.7:rc2
 ```
 
+- You can combine multiple systems in a single comment: `cscs-ci run alps-santis,alps-daint`
+
 - You can test more uenvs via `CSCS_RFM_UENV=[build::|service::]prgenv-gnu/26.3[+daint]` (note the use of `+` instead of `@`)
 
 - You can pass additional SLURM options via `CSCS_RFM_EXTRA="-J reservation=uss140-shs131-nv590-staging"`
