@@ -20,12 +20,8 @@ _UENV_CLI_SYSTEM_DELIMITER = '@'
 _RFM_META = pathlib.Path('extra') / 'reframe.yaml'
 _RFM_META_DIR = pathlib.Path('meta')
 UENV_RECIPES_ENVVAR = 'CSCS_RFM_UENV_RECIPES_DIR'
-UENV_IMAGE_INVENTORY_ENVVAR = 'CSCS_RFM_UENV_IMAGE_INVENTORY'
 UENV_TARGET_SYSTEMS_ENVVAR = 'CSCS_RFM_UENV_TARGET_SYSTEMS'
 
-# Environment variable used to explicitly request UENV image inventory
-# queries for one or more target systems. This avoids relying on the
-# CLI's implicit default filtering behavior.
 
 def uarch(partition):
     """
@@ -65,8 +61,9 @@ def _uenv_version_and_tag_from_label(
     Given a uenv label "{name}/{ver}:{tag} it returns the tuple (ver, tag).
 
     Values are returned as str and any semantic is left to the user.
-    The only required component is the name; if any (or both) of the two is missing,
-    the related tuple component is considered not specified and set to None.
+    The only required component is the name; if any (or both) of the two is
+    missing, the related tuple component is considered not specified and set
+    to None.
     """
 
     if uenv_label is None or ("/" not in uenv_label and ":" not in uenv_label):
@@ -110,74 +107,70 @@ def _parse_uenv_identifier(
 
     return (uenv_name, uenv_path)
 
-def _load_uenv_image_inventory(path: str | None = None) -> list[dict]:
-    # Load UENV inventory from a provided JSON file or from the UENV CLI.
-    # When no inventory file is configured, prefer explicit per-system
+
+def _query_uenv_image_inventory() -> list[dict]:
+    # Query the UENV CLI for the image inventory. Prefer explicit per-system
     # queries with '@<system>' rather than relying on the default CLI
-    # filtering or config.yaml mappings, which are not reliable.
-    if path:
-        inventory_file = pathlib.Path(path).expanduser().resolve()
-        if not inventory_file.is_file():
-            raise ConfigError(
-                f"{UENV_IMAGE_INVENTORY_ENVVAR} path is not a file: "
-                f"{path}"
-            )
-        try:
-            with open(inventory_file, encoding='utf-8') as f:
-                inventory = json.load(f)
-        except OSError as err:
-            raise ConfigError(
-                f"Cannot read inventory file {inventory_file}: {err}"
-            )
-        except json.JSONDecodeError as err:
-            raise ConfigError(
-                f"Cannot parse inventory file {inventory_file}: {err}"
-            )
-    else:
-        # If the caller set a target-systems envvar, query uenv per-system
-        # using the '@system' syntax to avoid the CLI default filtering.
-        # This is the preferred path for multi-system availability checks.
-        target_systems = os.environ.get(UENV_TARGET_SYSTEMS_ENVVAR)
-        if target_systems:
-            records: list[dict] = []
-            seen: set[str] = set()
-            for sys in [s.strip() for s in target_systems.split(',') if s.strip()]:
-                cmd = f"{_UENV_CLI} image find --json @{sys}"
-                output = osext.run_command(cmd, shell=True).stdout
-                try:
-                    inv = json.loads(output)
-                except json.JSONDecodeError as err:
-                    raise ConfigError(
-                        f"Cannot parse JSON from '{cmd}': {err}"
-                    )
-                recs = inv.get('records') if isinstance(inv, dict) else None
-                if isinstance(recs, list):
-                    for r in recs:
-                        if not isinstance(r, dict):
-                            continue
-                        record_key = json.dumps(r, sort_keys=True)
-                        if record_key in seen:
-                            continue
-                        seen.add(record_key)
-                        records.append(r)
-            inventory = {'records': records}
-        else:
-            cluster_name = os.environ.get('CLUSTER_NAME')
-            if cluster_name:
-                cmd = f"{_UENV_CLI} image find --json @{cluster_name}"
-            else:
-                cmd = f"{_UENV_CLI} image find --json"
-            output = osext.run_command(cmd, shell=True).stdout
+    # filtering or config.yaml mappings, which are not reliable. If the
+    # caller set a target-systems envvar, query uenv per-system using the
+    # '@system' syntax to avoid the CLI default filtering; this is the
+    # preferred path for multi-system availability checks.
+    target_systems = os.environ.get(UENV_TARGET_SYSTEMS_ENVVAR)
+    if target_systems:
+        records: list[dict] = []
+        seen: set[str] = set()
+        for sys in [s.strip() for s in target_systems.split(',') if s.strip()]:
+            cmd = f"{_UENV_CLI} image find --json @{sys}"
+            proc = osext.run_command(cmd, shell=True)
+            if proc.returncode != 0 or not proc.stdout.strip():
+                raise ConfigError(
+                    f"'{_UENV_CLI}' CLI query failed (returncode "
+                    f"{proc.returncode}): is the uenv CLI installed and on "
+                    f"PATH? Command: {cmd}"
+                )
+            output = proc.stdout
             try:
-                inventory = json.loads(output)
+                inv = json.loads(output)
             except json.JSONDecodeError as err:
                 raise ConfigError(
                     f"Cannot parse JSON from '{cmd}': {err}"
                 )
+            recs = inv.get('records') if isinstance(inv, dict) else None
+            if isinstance(recs, list):
+                for r in recs:
+                    if not isinstance(r, dict):
+                        continue
+                    record_key = json.dumps(r, sort_keys=True)
+                    if record_key in seen:
+                        continue
+                    seen.add(record_key)
+                    records.append(r)
+        inventory = {'records': records}
+    else:
+        cluster_name = os.environ.get('CLUSTER_NAME')
+        if cluster_name:
+            cmd = f"{_UENV_CLI} image find --json @{cluster_name}"
+        else:
+            cmd = f"{_UENV_CLI} image find --json"
+        proc = osext.run_command(cmd, shell=True)
+        if proc.returncode != 0 or not proc.stdout.strip():
+            raise ConfigError(
+                f"'{_UENV_CLI}' CLI query failed (returncode "
+                f"{proc.returncode}): is the uenv CLI installed and on "
+                f"PATH? Command: {cmd}"
+            )
+        output = proc.stdout
+        try:
+            inventory = json.loads(output)
+        except json.JSONDecodeError as err:
+            raise ConfigError(
+                f"Cannot parse JSON from '{cmd}': {err}"
+            )
 
     if not isinstance(inventory, dict):
         raise ConfigError(
-            f"Invalid UENV inventory JSON: expected object, got {type(inventory).__name__}"
+            f"Invalid UENV inventory JSON: expected object, got "
+            f"{type(inventory).__name__}"
         )
 
     records = inventory.get('records')
@@ -228,8 +221,7 @@ def _load_uenvs_from_recipes(recipe_dir: str) -> list[dict]:
             f"{recipe_dir}"
         )
 
-    inventory_path = os.environ.get(UENV_IMAGE_INVENTORY_ENVVAR)
-    inventory_records = _load_uenv_image_inventory(inventory_path)
+    inventory_records = _query_uenv_image_inventory()
     uenv_environments = []
 
     for rfm_meta in recipe_dir_path.rglob('extra/reframe.yaml'):
@@ -299,6 +291,7 @@ def _load_uenvs_from_recipes(recipe_dir: str) -> list[dict]:
 
     return uenv_environments
 
+
 def _get_uenvs() -> Optional[List]:
     recipes_dir = os.environ.get(UENV_RECIPES_ENVVAR, None)
     if recipes_dir:
@@ -316,7 +309,8 @@ def _get_uenvs() -> Optional[List]:
 
     for uenv in uenv_list:
         uenv_identifier, *uenv_mountpoint = uenv.split(_UENV_MOUNT_DELIMITER)
-        uenv_identifier = uenv_identifier.replace(_UENV_RFM_SYSTEM_DELIMITER, _UENV_CLI_SYSTEM_DELIMITER)
+        uenv_identifier = uenv_identifier.replace(
+            _UENV_RFM_SYSTEM_DELIMITER, _UENV_CLI_SYSTEM_DELIMITER)
         uenv_name, uenv_path = _parse_uenv_identifier(uenv_identifier)
 
         if len(uenv_mountpoint) > 0:
@@ -327,7 +321,9 @@ def _get_uenvs() -> Optional[List]:
         # Check if given uenv_name is a path to a squashfs archive
         if uenv_path:
             if not uenv_path.is_file():
-                raise ConfigError(f"{uenv_name} is not a valid path to a squashfs uenv image")
+                raise ConfigError(
+                    f"{uenv_name} is not a valid path to a squashfs uenv "
+                    f"image")
 
             # We cannot inspect for target systems
             target_system = '*'
@@ -401,19 +397,21 @@ def _get_uenvs() -> Optional[List]:
                 .replace("/", "_")
                 .replace("%", "_")
                 .replace(".", "_")
-                .replace("@", "_") # _UENV_CLI_SYSTEM_DELIMITER
+                .replace("@", "_")  # _UENV_CLI_SYSTEM_DELIMITER
             )
             env['name'] = f'{uenv_name_pretty}_{k}'
 
             if not env.get('extras', {}).get('version'):
-                env.setdefault("extras", {})["version"] = _uenv_version_and_tag_from_label(uenv_name)
+                env.setdefault("extras", {})["version"] = (
+                    _uenv_version_and_tag_from_label(uenv_name))
 
             env['resources'] = {
                 'uenv': {
                     'file': str(image_path),
                     'mount': uenv_mountpoint,
                     'uenv': (
-                        f'{str(image_path):{uenv_mountpoint}}' if uenv_mountpoint else str(image_path)
+                        (f'{str(image_path):{uenv_mountpoint}}'
+                         if uenv_mountpoint else str(image_path))
                     ),
                 }
             }
