@@ -31,8 +31,19 @@ class SSH_CE(rfm.RunOnlyRegressionTest, ContainerEngineMixin):
     }
     tags = {'production', 'ce', 'maintenance'}
 
+    # UID owning the hook-started daemon inside the container. Resolved
+    # at run time: the firecrest-slurm scheduler exports the remote uid
+    # (CSCS_RFM_FIRECREST_REMOTE_UID); natively this falls back to the
+    # current uid. An explicit -S <Check>.job_uid=N always wins.
+    job_uid = variable(int, type(None), value=None)
     executable = 'pgrep'
-    executable_opts = ['--list-full', '--uid', f'{os.getuid()}', '--full',
+
+    @run_before('run')
+    def set_pgrep_opts(self):
+        if self.job_uid is None:
+            self.job_uid = int(os.environ.get(
+                'CSCS_RFM_FIRECREST_REMOTE_UID', os.getuid()))
+        self.executable_opts = ['--list-full', '--uid', f'{self.job_uid}', '--full',
                        '"^/opt/oci-hooks/ssh/dropbear/bin/dropbear.*-p 15263.*$"']
 
     @sanity_function

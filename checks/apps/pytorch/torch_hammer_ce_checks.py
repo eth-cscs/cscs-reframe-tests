@@ -40,7 +40,8 @@ class TorchHammerBase(rfm.RunOnlyRegressionTest):
         ]
         if self.duration > 0:
             self.executable_opts.append(f'--duration={self.duration}')
-            self.time_limit = int(self.duration * 2.5)
+            # 5 min floor: container startup adds wall time over the bare workload.
+            self.time_limit = max(300, int(self.duration * 2.5))
 
 
 @rfm.simple_test

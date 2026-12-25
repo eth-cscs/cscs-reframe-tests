@@ -12,7 +12,8 @@ import reframe.utility.sanity as sn
 
 sys.path.append(str(pathlib.Path(__file__).parent.parent.parent / 'mixins'))
 
-from container_engine import ContainerEngineMixin  # noqa: E402
+from container_engine import (ContainerEngineMixin,  # noqa: E402
+                              resolve_stage_path, f7t_remote_stage)
 
 
 class enroot_import_image(rfm.RunOnlyRegressionTest):
@@ -28,6 +29,12 @@ class enroot_import_image(rfm.RunOnlyRegressionTest):
 
     @sanity_function
     def assert_image_imported(self):
+        if f7t_remote_stage():
+            # reframe runs off-system (firecrest-slurm scheduler): the
+            # imported image stays in the remote stage dir, so assert
+            # on the enroot squashfs summary (`enroot import` prints
+            # "Number of directories N" on stderr).
+            return sn.assert_found(r'Number of directories \d+', self.stderr)
         return sn.path_exists(os.path.join(self.stagedir, self.archive_name))
 
 
@@ -54,8 +61,9 @@ class RunJobCE(rfm.RunOnlyRegressionTest, ContainerEngineMixin):
 
     @run_after('setup')
     def set_image_path(self):
-        self.container_image = os.path.join(self.enroot_image.stagedir,
-                                            self.enroot_image.archive_name)
+        self.container_image = resolve_stage_path(
+            os.path.join(self.enroot_image.stagedir,
+                         self.enroot_image.archive_name))
 
     @sanity_function
     def assert_found_found_ubuntu(self):
@@ -88,8 +96,9 @@ class RunNVGPUJobCE(rfm.RunOnlyRegressionTest, ContainerEngineMixin):
 
     @run_after('setup')
     def set_image_path(self):
-        self.container_image = os.path.join(self.enroot_image.stagedir,
-                                            self.enroot_image.archive_name)
+        self.container_image = resolve_stage_path(
+            os.path.join(self.enroot_image.stagedir,
+                         self.enroot_image.archive_name))
 
     @run_before('run')
     def set_executable_opts(self):

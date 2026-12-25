@@ -67,6 +67,12 @@ Both scripts derive the remote user and scratch path from FirecREST, upload the
 necessary files, submit the batch job, wait for completion and download the
 Slurm output log.
 
+Note: this image-build path is only needed when running reframe *inside* a
+container on lys.  The supported way to run the test suite on lys is the
+client-side firecrest-slurm scheduler (see
+`skills/reframe-lys/SKILL.md`) — reframe runs on the client host and no
+reframe image is required on lys.
+
 ### Fallback: upload a pre-built image to lys
 
 If the native lys build does not work, build on clariden and upload:

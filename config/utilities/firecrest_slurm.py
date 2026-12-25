@@ -6,6 +6,7 @@
 import functools
 import hostlist
 import itertools
+import logging
 import os
 import re
 import shutil
@@ -84,6 +85,16 @@ class SlurmFirecrestJobScheduler(SlurmJobScheduler):
         firecrest_url = set_mandatory_var('FIRECREST_URL')
         self._system_name = set_mandatory_var('FIRECREST_SYSTEM')
         self._remotedir_prefix = set_mandatory_var('FIRECREST_BASEDIR')
+        # Account for FirecREST transfer operations (uploads/downloads/
+        # compress/extract). Some deployments (e.g. lys/TRE) reject
+        # transfer jobs without an explicit Slurm account.
+        self._transfer_account = os.environ.get(
+            'CSCS_RFM_FIRECREST_ACCOUNT')
+
+        # Signal to check code that reframe runs off-system: stage-derived
+        # paths must be rebased to the remote stage directory (see
+        # checks/mixins/container_engine.py: resolve_stage_path()).
+        os.environ['CSCS_RFM_FIRECREST_REMOTE_STAGE'] = '1'
 
         # Setup the client for the specific account
         self.client = fc.v2.Firecrest(
@@ -94,6 +105,22 @@ class SlurmFirecrestJobScheduler(SlurmJobScheduler):
         api_version = os.environ.get('FIRECREST_API_VERSION')
         if api_version:
             self.client.set_api_version(api_version)
+
+        # The uid the remote jobs run as (the checks' pgrep filters for
+        # hook-started daemons need it; see CUDA_MPS_CE / SSH_CE).
+        # Best-effort: if userinfo fails (e.g. unexpected response shape
+        # on another deployment), checks fall back to the client uid or
+        # an explicit -S <Check>.job_uid=N override.
+        try:
+            self._remote_uid = self.client.userinfo(
+                self._system_name)['user']['id']
+            os.environ['CSCS_RFM_FIRECREST_REMOTE_UID'] = str(
+                self._remote_uid)
+        except Exception as e:
+            self.log(f'could not fetch the remote uid: {e}. The '
+                     'hook-daemon pgrep checks (CUDA_MPS_CE, SSH_CE) '
+                     'will use the client uid unless overridden with '
+                     '-S <Check>.job_uid=N', level=logging.WARNING)
 
         self._cleaned_remotedirs = set()
 
@@ -120,7 +147,8 @@ class SlurmFirecrestJobScheduler(SlurmJobScheduler):
             self._system_name,
             local_archive,
             job._remotedir,
-            archive_name
+            archive_name,
+            account=self._transfer_account
         )
 
         # The client falls back internally to a transfer job when the
@@ -129,7 +157,8 @@ class SlurmFirecrestJobScheduler(SlurmJobScheduler):
         self.client.extract(
             self._system_name,
             remote_archive,
-            job._remotedir
+            job._remotedir,
+            account=self._transfer_account
         )
 
         self.log('Removing local and remote archives')
@@ -142,7 +171,8 @@ class SlurmFirecrestJobScheduler(SlurmJobScheduler):
             self.client.download(
                 self._system_name,
                 remote_path,
-                local_path
+                local_path,
+                account=self._transfer_account
             )
 
         if job.name == 'rfm-detect-job':
@@ -158,6 +188,40 @@ class SlurmFirecrestJobScheduler(SlurmJobScheduler):
 
             return
 
+        if os.environ.get('CSCS_RFM_FIRECREST_LOGS_ONLY_PULL'):
+            # Stage dirs can hold large artifacts that the client never
+            # needs (e.g. container images imported by fixture checks):
+            # pull only the job logs and performance files and leave the
+            # stage directory on the remote system for post-mortem.
+            keep = {'rfm_job.out', 'rfm_job.err'}
+            stage = os.path.basename(job._remotedir)
+            try:
+                entries = self.client.list_files(
+                    self._system_name, job._remotedir
+                )
+            except Exception as e:
+                # A failed listing would silently produce an empty result
+                # dir; fail the pull instead.
+                self.log(f'listing {job._remotedir} failed: {e}', level=logging.ERROR)
+                raise
+            for entry in entries:
+                if entry.get('type') not in ('f', '-', 'file'):
+                    continue
+                name = os.path.basename(entry.get('name', ''))
+                if name not in keep and not name.startswith(
+                        f'{stage}.perf'):
+                    continue
+                _download(
+                    os.path.join(job._remotedir, name),
+                    os.path.join(job._localdir, name)
+                )
+            self.log(
+                'Logs-only pull: stage directory '
+                f'{job._remotedir} left on the remote system'
+            )
+
+            return
+
         # Compress the remote stage directory; the client falls back
         # internally to a transfer job when the compression takes too long
         remote_archive = f'{job._remotedir}_pull.tar.gz'
@@ -165,7 +229,8 @@ class SlurmFirecrestJobScheduler(SlurmJobScheduler):
         self.client.compress(
             self._system_name,
             job._remotedir,
-            remote_archive
+            remote_archive,
+            account=self._transfer_account
         )
 
         local_archive = os.path.join(
@@ -293,9 +358,10 @@ class SlurmFirecrestJobScheduler(SlurmJobScheduler):
 
             # Use ',' to join nodes to be consistent with Slurm syntax
             job._nodespec = ','.join(m['nodes'] for m in jobarr_info)
-            self._update_completion_time(
-                job, (m['time'].get('end') for m in jobarr_info
-                      if m['time'].get('end') is not None)
+            self._update_timestamp(
+                job, '_completion_time',
+                [m['time'].get('end') for m in jobarr_info
+                 if m['time'].get('end') is not None], max
             )
             reasons = [m['status'].get('stateReason') or ''
                        for m in jobarr_info]
